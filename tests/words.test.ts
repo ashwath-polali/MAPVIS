@@ -37,7 +37,7 @@ test('the painter gets the words of somebody, and nothing is in there twice', ()
 })
 
 test('every try is one request for one generation, and the next one has another seed', () => {
-  const [one, two] = [1, 2].map((round) => orders('giant', { words: read(''), giant: 'a tree', round, file: () => null, ours: () => new Uint8Array(), onto: () => { throw new Error('nothing gets cut out') } }))
+  const [one, two] = [1, 2].map((round) => orders('giant', { words: read(''), giant: 'a tree', round, file: () => null, ours: () => new Uint8Array(), onto: () => { throw new Error('nothing gets cut out') }, rough: (b: Uint8Array) => b }))
   expect(one).toHaveLength(1)
   expect(one[0]).toMatchObject({ part: 'giant/1', route: 'create-image-pixen', price: 1, body: { image_size: { width: 256, height: 256 }, no_background: true, view: 'low top-down', detail: 'highly detailed' } })
   expect(two[0].body).not.toEqual(one[0].body)

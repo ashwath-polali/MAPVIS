@@ -3,7 +3,7 @@ import { read, write } from '../blocks/file.ts'
 import type { Plan } from '../blocks/plan.ts'
 import { brushed, footOf, hidesOf, laidOver, nameFor, swaying, takenOff, type Behind, type Brushed, type Foot } from './behind.ts'
 import { beats, boxOf, isOn, rowsOf, sideBy, type Lamp, type Mover, type Side } from './movers.ts'
-import { inFront, plugged, swept, floorFrom, joined as both, ramp, smoother } from './floors.ts'
+import { alike, inFront, plugged, swept, floorFrom, joined as both, ramp, smoother } from './floors.ts'
 import { GROUNDS, Paint, patches, unpatched, type Ground, type Patch, type Shape } from './brush.ts'
 import type { AliveJson } from './engine/play.js'
 import { rich } from '../paint/rich.ts'
@@ -49,11 +49,14 @@ const saved = (v: unknown) => `${JSON.stringify(v)}\n`
 /** the red of a picture, which is all a plane has */
 /** how big the island is, also when nobody is looking at it */
 const sizeOf = async (s: { w: number; h: number } | null, pic: Blob) => s ?? createImageBitmap(pic).then(({ width: w, height: h }) => ({ w, h }))
-export async function plane(b: Blob): Promise<Uint8Array> {
+async function dataOf(b: Blob): Promise<ImageData> {
   const pic = await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = paper(pic.width, pic.height), x = c.getContext('2d', { willReadFrequently: true })!
   x.drawImage(pic, 0, 0)
-  const d = x.getImageData(0, 0, c.width, c.height).data
-  return Uint8Array.from({ length: c.width * c.height }, (_, i) => d[i * 4])
+  return x.getImageData(0, 0, c.width, c.height)
+}
+export async function plane(b: Blob): Promise<Uint8Array> {
+  const { data, width, height } = await dataOf(b)
+  return Uint8Array.from({ length: width * height }, (_, i) => data[i * 4])
 }
 /** and a plane as a picture, the way the engine writes one */
 export async function planePng(v: Uint8Array, w: number, h: number): Promise<Blob> {
@@ -249,8 +252,11 @@ export class Finish implements Job {
 
   private tell() { this.told(); rang() }
 
+  /** the painting in numbers, so a floor can be looked for in it. a gray island has none */
+  private paint: Uint8ClampedArray | null = null
   private async showPicture(png: Blob, sky = false) {
     this.seen.picture = [png, sky]
+    this.paint = this.raw ? (await dataOf(png)).data : null
     await this.stage?.paint(png, sky)
   }
   private showFloor(levels: Uint8Array, start: Pt | undefined, reveal: boolean) {
@@ -888,7 +894,7 @@ export class Finish implements Job {
 
   /** python's floor, everything Thor walks on in Build, the stairs somebody pulled over it, and what he painted has the last word */
   private whole(levels: Uint8Array): Uint8Array {
-    const { w, h } = this.walk, out = this.drawn ? both(levels, this.drawn.levels, w, h) : levels.slice()
+    const { w, h } = this.walk, { drawn, paint } = this, out = drawn ? both(levels, drawn.levels, w, h, paint?.length === w * h * 4 ? alike(paint, levels, w, drawn) : undefined) : levels.slice()
     if (this.drawn) for (let p = 0; p < out.length; p++) if (this.drawn.feet[p]) out[p] = 0
     this.base = out.slice()
     this.ramped = {}

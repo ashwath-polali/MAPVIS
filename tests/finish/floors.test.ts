@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { plugged, swept, floorFrom, joined, ramp, smoother } from '../../src/finish/floors.ts'
+import { alike, plugged, swept, floorFrom, joined, ramp, smoother } from '../../src/finish/floors.ts'
 import { floorOf } from '../../src/finish/wrong.ts'
 import { beats, boxOf, isLit, pose, rowsOf, sideBy, takenOut, type Mover } from '../../src/finish/movers.ts'
 
@@ -103,4 +103,18 @@ it('lamps go on one after the other from left to right, and only one at a time',
   const lamps = [30, 10, 20].map((x) => ({ name: `lamp ${x}`, at: [x, 0] as [number, number] })), all = beats(lamps, Object.fromEntries(lamps.map((l) => [l.name, 'in turn' as const])))
   expect([0.1, 0.6, 1.1].map((t) => all.filter((b) => isLit(b, t)).map((b) => b.name))).toEqual([['lamp 10'], ['lamp 20'], ['lamp 30']])
   expect(beats(lamps, {})).toEqual([])
+})
+
+it('leaves out a piece of the drawing where the painting has a cliff by now, and keeps a pier', () => {
+  const w = 120, h = 80, plane = (...all: [x: number, y: number, x1: number, y1: number, v: number][]) => { const out = new Uint8Array(w * h); for (const [x, y, x1, y1, v] of all) for (let b = y; b < y1; b++) out.fill(v, b * w + x, b * w + x1); return out }
+  const py = plane([10, 10, 60, 40, 40]), own = plane([10, 10, 60, 40, 40], [70, 10, 100, 30, 40], [10, 50, 40, 70, 40], [70, 50, 100, 60, 40]), whose = Uint16Array.from(own, (v, p) => (v ? (p % w >= 70 && p >= 45 * w ? 2 : 1) : 0))
+  const rgba = new Uint8Array(w * h * 4), look = (x0: number, y0: number, x1: number, y1: number, c: number[]) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) rgba.set([...c, 255], (y * w + x) * 4) }
+  look(0, 0, w, h, [26, 92, 255])
+  look(5, 5, 110, 75, [60, 50, 62])
+  look(10, 10, 60, 40, [120, 150, 80])
+  look(70, 10, 100, 30, [118, 148, 84])
+  look(70, 50, 100, 60, [130, 90, 60])
+  const now = joined(py, own, w, h, alike(rgba, py, w, { whose, names: [{ kind: 'land' }, { kind: 'dock' }] })), at = (x: number, y: number) => now[y * w + x]
+  expect([at(85, 20), at(25, 60), at(85, 55), at(30, 20)]).toEqual([40, 0, 40, 40])
+  expect(joined(py, own, w, h)[60 * w + 25]).toBe(40)
 })

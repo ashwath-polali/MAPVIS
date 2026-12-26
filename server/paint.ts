@@ -1,7 +1,11 @@
+import { randomUUID } from 'node:crypto'
 import { setTimeout as pause } from 'node:timers/promises'
-import { Cant, editOrder, FROM, KINDS, orders, OURS, ROUND, sheet, sizesOf, some, STYLE_PRICE, styleOrder, WAYS, type Ask, type Kind, type Order } from '../src/paint/orders.ts'
+import { Cant, closeOrder, editOrder, FROM, KINDS, orders, OURS, ROUND, sheet, sizesOf, some, STYLE_PRICE, styleOrder, WAYS, type Ask, type Kind, type Order } from '../src/paint/orders.ts'
 import { doubled, little, SCENES } from '../src/paint/big.ts'
 import { artOf, still, Stuck, type Move } from '../src/paint/moves.ts'
+import { read as readPlan } from '../src/blocks/file.ts'
+import { areas, joined } from '../src/paint/closeup.ts'
+import { standing, type On } from '../src/paint/richly.ts'
 import { drawing } from '../src/paint/where.ts'
 import { around, cutOf, into, type Box } from '../src/paint/piece.ts'
 import { body, cant, names, read, type Part } from '../src/paint/words.ts'
@@ -16,7 +20,7 @@ import { left, MONTH, PAID } from './money.ts'
 import { address, type Sheet } from './names.ts'
 import { broken, id, line, missing, No } from './no.ts'
 import type { Came } from './painter.ts'
-import { onto, pixels, png } from './png.ts'
+import { onto, pixels, png, roughly } from './png.ts'
 import { MINE } from './reviews.ts'
 import type { Me, Site } from './site.ts'
 import { sha256 } from './vault.ts'
@@ -35,7 +39,9 @@ export interface Job {
   /** the school year it's for, when it's the place or the things of a later one. in the table that's a part of what, like game-2, so every year has its own tries */
   year?: number
   /** only one thing on another painting is new, and this is where. from['of.png'] is the painting before that */
-  piece?: { of: string; box: Box }
+  piece?: { of: string; box: Box; /** all of it was painted again from close up, square by square, or only one of the squares, or that one went back to how it was. box is the square it's at */ how?: How }
+  /** the squares this island was painted in from close up. everything that comes after it on the same painting keeps them, and root is the one it all began with */
+  squares?: Box[]; root?: string
   /** somebody next to the host, by the name of his files. without it a person is the host */
   who?: string
   /** which time the same words got painted, for a giant thing out of somebody's words */
@@ -44,8 +50,9 @@ export interface Job {
   move?: Pick<Move, 'key' | 'how' | 'jump'> & { feet: [number, number] }
 }
 
+export type How = 'closer' | 'part' | 'back'
 /** one request of a painting, the way it stands in the table. since is when it went out, or when it can be tried again */
-interface Bit { part: string; price: number; state: 'held' | 'sending' | 'painting' | 'done' | 'refused' | 'lost'; job?: string; person?: string; since?: number; say?: string; box?: Box; of?: string; only?: string[]; move?: Pick<Move, 'how' | 'jump'> & { feet: [number, number] }; /** which round of the same words it is */ round?: number; whole?: true; /** it comes back half as big */ to?: [number, number]; who?: string }
+interface Bit { how?: How; squares?: Box[]; root?: string; /** when it was tried for the first time */ tried?: number; part: string; price: number; state: 'held' | 'sending' | 'painting' | 'done' | 'refused' | 'lost'; job?: string; person?: string; since?: number; say?: string; box?: Box; of?: string; only?: string[]; move?: Pick<Move, 'how' | 'jump'> & { feet: [number, number] }; /** which round of the same words it is */ round?: number; whole?: true; /** it comes back half as big */ to?: [number, number]; who?: string }
 /** [sha256, bytes, width, height, which one it is, if it fills everything]. a file it was painted from has no size and a > in front of its name */
 type File = [string, number, number, number, string, 1?]
 
@@ -60,6 +67,8 @@ const SENDING = 6 * MINUTE, PAINTING = 30 * MINUTE
 const LATER = 8_000
 /** one thing on a painting can be changed this often before somebody has to say yes again, and things can learn this many moves. each time costs 1 or 2 */
 export const SMALL = 10
+/** on an island it's more, because somebody goes over all of its parts one after the other. going over all of it once counts as one */
+export const CLOSE = 20
 /** the same words can be tried this often */
 const MOST_ROUNDS = 50
 const WHOLE = "not (parts->0 ? 'box')"
@@ -70,9 +79,10 @@ const DRAWN: Partial<Record<Kind, string>> = { island: 'plan.json', game: 'draft
 
 const GRAY = png({ w: 64, h: 64, rgba: new Uint8Array(64 * 64 * 4).fill(150) })
 /** the pictures of the game a kind needs, out of the storage. on a laptop where nothing gets painted for real a gray one does it */
-async function ours(site: Site, kind: Kind | 'style'): Promise<Ask['ours']> {
+async function ours(site: Site, kind: keyof typeof OURS): Promise<Ask['ours']> {
   const got = new Map(await Promise.all(OURS[kind].map(async (n) => [n, await site.files.get(`style/${n}.png`) ?? (site.painter.real ? null : GRAY)] as const)))
-  if ([...got.values()].includes(null)) throw new No(503, 'style', "The pictures that show the painter how the game looks aren't on the server yet.")
+  const gone = [...got].filter(([, b]) => !b).map(([n]) => `${n}.png`)
+  if (gone.length) throw new No(503, 'style', "The pictures that show the painter how the game looks aren't on the server yet.", { gone })
   return (name) => got.get(name)!
 }
 
@@ -82,13 +92,13 @@ const paid = (parts: Bit[]) => parts.reduce((n, p) => n + (p.state === 'refused'
 const done = (parts: Bit[]) => parts.filter((b) => b.state === 'done' && b.part !== 'style').length
 
 function shown(site: Site, p: Row): Job {
-  const parts = p.parts as Bit[], files = p.files as File[], url = (name: string, sha: string) => address(site, `maps/${p.map_id}`, name, sha), { name, year } = whose(p.what)
+  const parts = p.parts as Bit[], files = p.files as File[], now = parts.find((b) => b.state !== 'done' && b.state !== 'refused' && b.state !== 'lost') ?? parts[0], url = (name: string, sha: string) => address(site, `maps/${p.map_id}`, name, sha), { name, year } = whose(p.what)
   return {
     id: p.id, map: p.map_id, what: name as Kind, ...(year && { year }), wish: p.wish, by: p.by ?? null, review: p.review_id, cost: Number(p.cost), state: p.state, say: p.says, at: new Date(p.at).toISOString(),
     there: [done(parts), parts.filter((b) => b.part !== 'style').length],
     pictures: files.flatMap(([sha, , w, h, part, whole], n) => (w ? [{ n, part, url: url('painting.png', sha), w, h, ...(whole && { whole: true as const }) }] : [])),
     from: Object.fromEntries(files.filter((f) => !f[2]).map(([sha, , , , part]) => [part.slice(1), { sha, url: url(part.slice(1), sha) }])),
-    ...(parts[0].only && { only: parts[0].only }), ...(parts[0].who && { who: parts[0].who }), ...(parts[0].box && { piece: { of: parts[0].of!, box: parts[0].box } }), ...(parts[0].move && { move: { key: parts[0].part, ...parts[0].move } }), ...(parts[0].round && { round: parts[0].round }),
+    ...(parts[0].only && { only: parts[0].only }), ...(parts[0].who && { who: parts[0].who }), ...(parts[0].box && { piece: { of: parts[0].of!, box: now.box ?? parts[0].box, ...(parts[0].how && { how: parts[0].how }) } }), ...(parts[0].squares && { squares: parts[0].squares, root: parts[0].root ?? p.id }), ...(parts[0].move && { move: { key: parts[0].part, ...parts[0].move } }), ...(parts[0].round && { round: parts[0].round }),
   }
 }
 
@@ -109,7 +119,7 @@ export async function painting(site: Site, me: Me, which: string): Promise<Paint
   const g = await groupFor(site.db, me.id, which, 'see', false)
   const waits = await site.db.many(`select r.id, r.says, r.thing, r.at, u.nick by, m.slug, m.title, (${MINE}) may from reviews r join maps m on m.id = r.map_id join groups g on g.id = m.group_id left join users u on u.id = r.by_id where g.id = $2 and r.what = 'paint' and r.answer is null and m.gone_at is null order by r.at limit 100`, [me.id, g.id])
   // what never got painted cost nothing, so it isn't in here
-  const lately = await site.db.many("select p.id, p.what, p.cost, p.state, p.at, u.nick by, m.slug, m.title from paintings p left join users u on u.id = p.user_id left join maps m on m.id = p.map_id and m.gone_at is null where p.group_id = $1 and p.state <> 'refused' order by p.at desc limit 40", [g.id])
+  const lately = await site.db.many("select p.id, p.what, p.cost, p.state, p.at, u.nick by, m.slug, m.title from paintings p left join users u on u.id = p.user_id left join maps m on m.id = p.map_id and m.gone_at is null where p.group_id = $1 and p.state <> 'refused' and p.cost > 0 order by p.at desc limit 40", [g.id])
   return {
     pretend: !site.painter.real,
     waits: waits.map((r) => ({ id: r.id, map: { slug: r.slug, title: r.title }, by: r.by, says: r.says, at: new Date(r.at).toISOString(), price: ROUND[r.thing ? 'giant' : 'island'], may: !!r.may })),
@@ -132,13 +142,13 @@ const wordsOf = (files: Record<string, Buffer | undefined>, who?: string): strin
 /** the requests for one kind, out of nothing but the files of the map. what is one of them, or the one of a later year like game-2 */
 async function made(site: Site, what: string, files: Record<string, Buffer>, wish: string, round: number, person: string, only?: string[], who?: string): Promise<Order[]> {
   const { name, year } = whose(what), kind = name as Kind, words = read(wordsOf(files, who), [], [], year), plan = files['plan.json'] && Object(JSON.parse(files['plan.json'].toString('utf8')))
-  return orders(kind, { words, plan, wish, only, round, file: (n) => files[inYear(n, year)] ?? files[n] ?? null, ours: await ours(site, kind), person, onto })
+  return orders(kind, { words, plan, wish, only, round, file: (n) => files[inYear(n, year)] ?? files[n] ?? null, ours: await ours(site, kind === 'island' && plan && (plan as { exact?: boolean }).exact ? 'exact' : kind), person, onto, rough: roughly })
 }
 
 /** the requests for the giant thing somebody typed. the only thing it needs from the map is what light it's in */
 function giant(files: Record<string, Buffer>, typed: string, round: number): Order[] {
   const plan = files['plan.json'] && Object(JSON.parse(files['plan.json'].toString('utf8')))
-  return orders('giant', { words: read(''), plan, giant: typed, round, file: () => null, ours: () => new Uint8Array(), onto })
+  return orders('giant', { words: read(''), plan, giant: typed, round, file: () => null, ours: () => new Uint8Array(), onto, rough: roughly })
 }
 
 /** the picture of whoever does a move. there's no - in the name of a move, so everything in front of the last one is the name of the thing */
@@ -151,7 +161,7 @@ async function moving(files: Record<string, Buffer>, key: string, wish: string, 
   if (!files[at]) throw new Cant(`Paint the ${m.who.replaceAll('_', ' ')} first.`)
   const p = pixels(files[at]), start = still({ width: p.w, height: p.h, data: new Uint8ClampedArray(p.rgba) }, m)
   const png_ = png({ w: start.pix.width, h: start.pix.height, rgba: new Uint8Array(start.pix.data) })
-  return { order: orders('moves', { words, move: m, still: png_, wish, round, file: () => null, ours: () => png_, onto })[0], more: { how: m.how, jump: m.jump, feet: start.feet } }
+  return { order: orders('moves', { words, move: m, still: png_, wish, round, file: () => null, ours: () => png_, onto, rough: roughly })[0], more: { how: m.how, jump: m.jump, feet: start.feet } }
 }
 
 /** the request for one thing on a painting: a square with that thing, and what should be different about it */
@@ -169,11 +179,12 @@ function boxOf(v: unknown): Box {
 
 /** a small change stands on the yes of the painting it changes, and a move on the last one this map got, whatever that was for */
 async function yesOf(t: Db, m: Row, what: string, first: Row | null, going?: string): Promise<string> {
+  const most = first && what === 'island' ? CLOSE : SMALL
   // a yes for one giant thing is only good for more of them
   const review = first ? first.review_id : (await t.one("select id from reviews where map_id = $1 and what = 'paint' and answer = 'yes' and (thing is null or $2) order by at desc limit 1", [m.id, what === 'giant']))?.id
   if (!review) throw new No(403, 'yes', 'Somebody has to say yes first.')
-  const n = (await t.one(`select count(*)::int n from paintings where review_id = $1 and what = $2 and id is distinct from $3 and ${PAID} and ${first ? `not ${WHOLE}` : 'true'}`, [review, what, going ?? null]))!.n
-  if (n >= SMALL) throw new No(403, 'yes', first ? `That yes was good for ${SMALL} small changes. Ask again for a new painting.` : `That yes was good for ${SMALL} ${what === 'giant' ? 'things from words' : 'moves'}. Ask again for more.`)
+  const n = (await t.one(`select count(*)::int n from paintings where review_id = $1 and what = $2 and id is distinct from $3 and cost > 0 and ${PAID} and ${first ? `not ${WHOLE}` : 'true'}`, [review, what, going ?? null]))!.n
+  if (n >= most) throw new No(403, 'yes', first ? `That yes was good for ${most} small changes. Ask again for a new painting.` : `That yes was good for ${SMALL} ${what === 'giant' ? 'things from words' : 'moves'}. Ask again for more.`)
   return review
 }
 
@@ -201,6 +212,7 @@ async function yes(site: Site, t: Db, m: Row, kind: Kind, words: string, year?: 
 export async function paint(site: Site, me: Me, which: string, b: Row): Promise<Job> {
   const kind = b.what as Kind
   if (!KINDS.includes(kind)) throw broken(`what has to be one of ${KINDS.join(', ')}.`)
+  if (b.how !== undefined) return closer(site, me, which, b)
   const year = later(b.year), what = inYear(kind, year)
   if (b.year !== undefined && b.year !== 1 && (!year || (kind !== 'game' && kind !== 'things'))) throw broken('year has to be 1 to 4, and only the place and the things of a game have one.')
   const wish = line(b.wish, 300, 'What should be different'), box = b.of === undefined ? null : boxOf(b.box)
@@ -284,8 +296,9 @@ async function change(site: Site, p: Row, work: (parts: Bit[], files: File[], t:
     // without our person nobody can be painted like him
     const style = parts.find((b) => b.part === 'style')
     if (style?.state === 'refused' || style?.state === 'lost') for (const b of parts) if (b.state === 'held') Object.assign(b, { state: 'refused', say: style.say })
-    const over = !parts.some(open), wrong = parts.find((b) => b.state === 'lost') ?? parts.find((b) => b.state === 'refused')
-    const state = !over ? 'painting' : wrong?.state === 'lost' ? 'lost' : done(parts) ? 'done' : 'refused', say = over ? wrong?.say : parts.find((b) => b.state === 'held' && b.say)?.say
+    const over = !parts.some(open), wrong = parts.find((b) => b.state === 'lost') ?? parts.find((b) => b.state === 'refused'), round = parts[0].how === 'closer' && done(parts) > 0, out = parts.length - done(parts)
+    // an island that got most of its squares is a good painting, and the others stay the way they were
+    const state = !over ? 'painting' : round ? 'done' : wrong?.state === 'lost' ? 'lost' : done(parts) ? 'done' : 'refused', say = over ? (round ? (out ? `${out === 1 ? 'One part' : `${out} parts`} didn't come back, so ${out === 1 ? 'it' : 'they'} stayed like before.` : '') : wrong?.say) : parts.find((b) => b.state === 'held' && b.say)?.say
     return { ...p, ...await t.one('update paintings set parts = $2::jsonb, files = $3::jsonb, state = $4, cost = $5, says = $6 where id = $1 returning *', [p.id, JSON.stringify(parts), JSON.stringify(files), state, paid(parts), say ?? '']) }
   })
 }
@@ -295,11 +308,20 @@ const took = (site: Site, p: Row, part: string, came: Came) => change(site, p, a
   const b = parts.find((x) => x.part === part)
   if (!b || !open(b)) return
   if (came.state === 'painting') return void Object.assign(b, { state: 'painting', job: came.job, person: came.person, say: undefined })
-  if (came.state === 'busy') return void Object.assign(b, Date.now() - +new Date(p.at) < PAINTING ? { state: 'held', since: Date.now() + LATER, say: came.say } : { state: 'refused', say: 'PixelLab was too busy, so this one never went out.' })
+  if (came.state === 'busy') return void Object.assign(b, Date.now() - (b.how ? (b.tried ??= Date.now()) : +new Date(p.at)) < PAINTING ? { state: 'held', since: Date.now() + LATER, say: came.say } : { state: 'refused', say: 'PixelLab was too busy, so this one never went out.' })
   Object.assign(b, { state: came.state, say: came.state === 'done' ? undefined : came.say })
   if (came.state !== 'done') return
   if (part === 'style') return void await t.run(`update ${p.group_id ? 'groups' : 'users'} set paint_style = $2 where id = $1 and paint_key is not distinct from $3`, [p.group_id ?? p.user_id, b.person, p.sealed])
   if (!map) return
+  if (b.how) {
+    // the square goes into the painting that has all the ones before it already, and that's the only picture there is of it
+    const last = files.findLast((f) => f[2]), was = pixels((await bytes(site, map, { x: (last ?? files.find((f) => f[4] === '>of.png')!)[0] })).x), all = parts[0].squares ?? [b.box!]
+    const others = all.filter((x) => x.join() !== b.box!.join()), ready_ = (x: Box) => b.how === 'part' || parts.some((o) => o.state === 'done' && o !== b && o.box!.join() === x.join())
+    const now = joined(was, sized(pixels(came.pictures[0]), b.box!), b.box!, { done: others.filter(ready_), later: others.filter((x) => !ready_(x)), asked: !!p.wish }), x = png(now), sha = sha256(x)
+    await site.files.put(`maps/${map}/${sha}`, x)
+    if (last) files.splice(files.indexOf(last), 1)
+    return void files.push([sha, x.length, now.w, now.h, '1'])
+  }
   if (b.box) {
     // only what's new about the thing comes into the painting, so the rest of it stays the one somebody liked
     const was = pixels((await bytes(site, map, { x: files.find((f) => f[4] === '>of.png')![0] })).x), now = into(was, pixels(came.pictures[0]), around(b.box, was.w, was.h)!, b.box), x = png(now), sha = sha256(x)
@@ -318,6 +340,8 @@ const took = (site: Site, p: Row, part: string, came: Came) => change(site, p, a
 /** the next part that can go out, or nothing when enough are on their way */
 function ready(parts: Bit[]): Bit | undefined {
   const style = parts.find((b) => b.part === 'style'), out = parts.filter((b) => b.state === 'painting' || b.state === 'sending').length
+  // every square is cut out of the painting with the one before it already in there
+  if (parts[0].how) { const next = parts.find((b) => b.state === 'held'); return out || !next || (next.since ?? 0) > Date.now() ? undefined : next }
   return out < AT_ONCE ? parts.find((b) => b.state === 'held' && (b.since ?? 0) <= Date.now() && (b === style || !style || style.state === 'done')) : undefined
 }
 
@@ -331,6 +355,75 @@ async function again(site: Site, p: Row): Promise<Order[]> {
   return made(site, p.what, files, p.wish, before + 1, (p.parts as Bit[]).find((b) => b.part === 'style')?.person ?? p.style ?? '', only, who)
 }
 
+/** what stands in every square of an island. the drawing takes half a second, and all of its squares ask for it */
+const stood = new Map<string, On[]>()
+function inside(plan: Buffer, boxes: Box[], words: string): On[] {
+  const key = sha256(`${sha256(plan)} ${boxes.join(' ')} ${words}`), had = stood.get(key)
+  if (had) return had
+  let on: On[]
+  // a drawing from long ago that nobody can draw any more is no reason to stop
+  try { on = standing(readPlan(plan.toString('utf8')), boxes, words) } catch { on = boxes.map(() => ({ things: [], ground: [] })) }
+  stood.set(key, on)
+  if (stood.size > 8) stood.delete(stood.keys().next().value!)
+  return on
+}
+/** the request for one square, out of the painting the way it is right now */
+async function closeUp(site: Site, p: Row, b: Bit): Promise<Order> {
+  const files = p.files as File[], last = files.findLast((f) => f[2]) ?? files.find((f) => f[4] === '>of.png')!, plan = files.find((f) => f[4] === '>plan.json'), said = files.find((f) => f[4] === '>paint.txt'), it = await bytes(site, p.map_id, { x: last[0], ...(plan && { plan: plan[0] }), ...(said && { said: said[0] }) })
+  const all = (p.parts as Bit[])[0].squares ?? [b.box!], n = all.findIndex((x) => x.join() === b.box!.join()), on = it.plan ? inside(it.plan, all, it.said ? read(it.said.toString('utf8')).text.ISLAND : '')[n] : undefined, time = it.plan && (Object(JSON.parse(it.plan.toString('utf8'))) as { time?: 'evening' | 'night' }).time
+  return closeOrder(b.part, png(cutOf(pixels(it.x), b.box!)), on ?? { things: [], ground: [] }, { time, wish: p.wish, round: b.round, n })
+}
+/** the size it was sent in, in case the painter thought of another one */
+function sized(p: { w: number; h: number; rgba: Uint8Array }, [, , w, h]: Box) {
+  if (p.w === w && p.h === h) return p
+  const rgba = new Uint8Array(w * h * 4)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (Math.floor((y * p.h) / h) * p.w + Math.floor((x * p.w) / w)) * 4; rgba.set(p.rgba.subarray(i, i + 4), (y * w + x) * 4) }
+  return { w, h, rgba }
+}
+
+/** an island once more from close up. closer is all of it, a square after the other for 1 each, part is one of those squares again, and back is one of them the way it was before, for nothing */
+async function closer(site: Site, me: Me, which: string, b: Row): Promise<Job> {
+  const how = b.how as How
+  if (!['closer', 'part', 'back'].includes(how) || b.what !== 'island') throw broken('how has to be closer, part or back, and only an island has that.')
+  const wish = how === 'part' ? line(b.wish, 300, 'What should be different') : '', box = how === 'closer' ? null : boxOf(b.box)
+  const started = await site.db.tx(async (t) => {
+    const m = await find(t, me.id, which, { lock: true })
+    needMap(seat(m, me.id), 'paint')
+    if (await t.one("select 1 from paintings where map_id = $1 and what = 'island' and state = 'painting'", [m.id])) throw new No(409, 'painting', 'This one is getting painted already.')
+    const row = (at: string) => t.one("select id, review_id, parts, files from paintings where id = $1 and map_id = $2 and what = 'island' and state = 'done'", [at, m.id]), first = await row(id(b.of, 'That painting'))
+    if (!first) throw missing('That painting')
+    const its = (first.parts as Bit[])[0], had = first.files as File[], picture = had.find((f) => f[2])!, was = pixels((await bytes(site, m.id, { x: picture[0] })).x), squares = how === 'closer' ? areas(was) : its.squares, under = had.filter((f) => !f[2] && f[4] !== '>of.png')
+    if (!squares?.length) throw new No(422, 'parts', how === 'closer' ? "There's nothing on this painting." : 'This island has no parts yet. Paint it richer first.')
+    if (box && !squares.some((x) => x.join() === box.join())) throw missing('That part')
+    const g = m.group_id && await t.one('select id, most, paint_key from groups where id = $1 for update', [m.group_id])
+    const add = async (parts: Bit[], files: File[], cost: number, review: string | null) => (await t.one("insert into paintings (group_id, user_id, map_id, review_id, what, cost, state, wish, same, parts, files) values ($1, $2, $3, $4, 'island', $5, $6, $7, $8, $9::jsonb, $10::jsonb) returning id",
+      [m.group_id, me.id, m.id, review, cost, how === 'back' ? 'done' : 'painting', wish, sha256(`${how} ${first.id} ${box ?? ''} ${randomUUID()}`), JSON.stringify(parts), JSON.stringify([...under, [picture[0], picture[1], 0, 0, '>of.png'], ...files])]))!.id as string
+    const keep = { of: first.id as string, how, squares, ...(how !== 'closer' && { root: its.root ?? first.id }) }
+    if (how === 'back') {
+      // the last time something happened to this part, and what it looked like before
+      let at = first, last: Row | null = null
+      for (let n = 0; n < 200 && !last; n++) { const its_ = at.parts as Bit[]; if (its_.some((x) => x.how && x.state === 'done' && x.box!.join() === box!.join())) last = at; else { const next = its_[0].of && await row(its_[0].of); if (!next) break; at = next } }
+      const from = last && await row((last.parts as Bit[])[0].of!)
+      if (!last || !from) throw missing('What this part looked like before')
+      const before = (from.files as File[]).find((f) => f[2])!, only = last.id === first.id && (last.parts as Bit[]).length === 1
+      // when that was the last thing that happened at all, it's the painting before, dot for dot
+      if (only) return add([{ part: '1', price: 0, state: 'done', box: box!, ...keep }], [[before[0], before[1], before[2], before[3], '1']], 0, first.review_id)
+      const now = joined(was, cutOf(pixels((await bytes(site, m.id, { x: before[0] })).x), box!), box!, { done: squares.filter((x) => x.join() !== box!.join()), same: true }), x = png(now), sha = sha256(x)
+      await site.files.put(`maps/${m.id}/${sha}`, x)
+      return add([{ part: '1', price: 0, state: 'done', box: box!, ...keep }], [[sha, x.length, now.w, now.h, '1']], 0, first.review_id)
+    }
+    const purse = g || await t.one('select paint_key from users where id = $1', [me.id]), boxes = box ? [box] : squares, cost = boxes.length
+    if (site.painter.real && !purse.paint_key) throw new No(422, 'key', g ? 'This group has no key for PixelLab yet. The owner can put one in.' : 'Painting needs your own key from PixelLab. Put it in on your page first.')
+    // nobody pays another price than the one he saw
+    if (b.price !== undefined && b.price !== cost) throw new No(409, 'price', `This one costs ${cost}. Press it again.`, { cost })
+    const review = g ? await yesOf(t, m, 'island', first) : null, rest = g ? await left(t, g.id, g.most) : cost
+    if (rest < cost) throw new No(402, 'money', `That costs ${cost}, and the group doesn't have that much left this month.`, { cost, left: rest })
+    const round = 1 + (await t.one("select count(*)::int n from paintings where map_id = $1 and what = 'island' and parts->0->>'how' = $2", [m.id, how]))!.n
+    return add(boxes.map((x, i): Bit => ({ part: String(i + 1), price: 1, state: 'held', box: x, round, ...(i ? { of: keep.of, how } : keep) })), [], cost, review)
+  })
+  return shown(site, (await rowOf(site, started))!)
+}
+
 /** sends the next parts, one after the other. each one is written down before it goes out, so two who look at the same moment don't both send it, and its number is written down before the next one goes */
 async function forward(site: Site, p: Row, most: number): Promise<Row> {
   let all: Order[] | undefined
@@ -338,7 +431,7 @@ async function forward(site: Site, p: Row, most: number): Promise<Row> {
     const next = ready(p.parts)
     if (!next) break
     // what it needs gets put together first. when that goes wrong nothing was sent
-    const key = keyOf(site, p), order = next.part === 'style' ? styleOrder(await ours(site, 'style')) : (all ??= await again(site, p)).find((o) => o.part === next.part)!
+    const key = keyOf(site, p), order = next.how ? await closeUp(site, p, next) : next.part === 'style' ? styleOrder(await ours(site, 'style')) : (all ??= await again(site, p)).find((o) => o.part === next.part)!
     let mine = false
     p = await change(site, p, (parts) => {
       const b = ready(parts)
@@ -362,7 +455,7 @@ export async function job(site: Site, me: Me, which: string, gone: () => boolean
     // the key got taken away, so what's not sent yet ends here and gives its money back
     if (!can && (p.parts as Bit[]).some((b) => b.state === 'held')) p = await change(site, p, (parts) => { for (const b of parts) if (b.state === 'held') Object.assign(b, { state: 'refused', say: 'There was no key for PixelLab any more, so this one never went out.' }) })
     // the yes and the money were for all of it, so whoever looks keeps it going and it ends when the one who started it went home
-    if (can) p = await forward(site, p, AT_ONCE)
+    if (can) p = await forward(site, p, (p.parts as Bit[])[0].how ? 1 : AT_ONCE)
     const out = (p.parts as Bit[]).filter((b) => b.state === 'painting' || b.state === 'sending')
     const came = await Promise.all(out.map((b) => (can && b.state === 'painting' ? painter.look(key, { job: b.job!, person: b.person }) : null)))
     for (const [i, b] of out.entries()) {

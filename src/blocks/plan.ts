@@ -26,6 +26,9 @@ export interface Solid {
   flat?: boolean
   /** a painted picture that always looks at us and keeps its own light, see things/card.ts */
   painted?: boolean | string
+  /** somebody gave a painted picture another color, and own are the ones it came with */
+  dyed?: Color
+  own?: string[]
   /** what somebody drew on its sides */
   art?: Record<string, Art>
 }
@@ -162,6 +165,8 @@ export interface Plan {
   nature?: string
   /** how its edges and its shore are drawn. a painting lies over the drawing it was made from, so an island that began before keeps its old edges */
   since?: 2
+  /** the painting lies on the drawing exactly, for a court or a floor with squares. without it the painter takes the drawing as a sketch */
+  exact?: boolean
   /** what doesn't grow by itself here. nothing means all of it does */
   grows?: Partial<Record<Grown, false>>
   /** when it's played: golden hour when it says nothing. everybody sees the same light on every page */

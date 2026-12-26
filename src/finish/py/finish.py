@@ -4,6 +4,7 @@ import json
 import os
 import pickle
 
+import cv2
 import numpy as np
 from PIL import Image
 from scipy import ndimage
@@ -33,6 +34,16 @@ def pictures():
     def write(w, h, data):
         return png(np.frombuffer(bytes(data), np.uint8).reshape(h, w, 4))
     return read, write
+
+
+class Near(fit.Match):
+    """on a painting that only took the drawing as a sketch everything can be further away than a few pixels"""
+
+    def find(self, m, reach=6):
+        return super().find(m, max(reach, 16) if self.same < .93 else reach)
+
+
+fit.Match = Near
 
 
 class Steps(fit.Fit):
@@ -76,6 +87,97 @@ class Steps(fit.Fit):
             if air:
                 front, had = self.standing_line({**t, 'solid': [np.array(q, float) for q in air], 'posts': []})[1], [x for x, _ in t['foot']]
                 t['foot'] = sorted(t['foot'] + [(int(x), int(front[x])) for x in np.nonzero(~np.isnan(front))[0] if not had[0] - 2 <= x <= had[-1] + 2])
+
+    def edge(self, t, picture, rest):
+        """the outline of something. when the painter made it a lot bigger than it was drawn, its paint goes on further out than the engine looks"""
+        tight, m, p, out = super().edge(t, picture, rest), t['m'], self.p, 16
+        if self.same > .93 or m.sum() < 400 or t['kind'] in ('bush', 'flowers', 'hedge', 'fence'):
+            return tight
+        ys, xs = np.nonzero(m)
+        at = np.s_[max(0, ys.min() - out - 8):ys.max() + out + 9, max(0, xs.min() - out - 8):xs.max() + out + 9]
+        deep, far = ndimage.distance_transform_edt(m)[at], ndimage.distance_transform_edt(~m)[at]
+        g = np.full(deep.shape, cv2.GC_BGD, np.uint8)
+        g[far <= out] = cv2.GC_PR_BGD
+        g[deep > 0] = cv2.GC_PR_FGD
+        g[deep > max(3.5, deep.max() * .45)] = cv2.GC_FGD
+        g[(rest[at] & (deep == 0) & (far > 1.5)) | ~p.solid[at]] = cv2.GC_BGD
+        if (g == cv2.GC_FGD).sum() < 20 or (g == cv2.GC_BGD).sum() < 20:
+            return tight
+        cv2.setRNGSeed(3)
+        try:
+            cv2.grabCut(picture[at].copy(), g, None, np.zeros((1, 65)), np.zeros((1, 65)), 4, cv2.GC_INIT_WITH_MASK)
+        except cv2.error:
+            return tight
+        big = np.zeros_like(m)
+        big[at] = ndimage.binary_opening(np.isin(g, (cv2.GC_FGD, cv2.GC_PR_FGD)), np.ones((3, 3)))
+        ids, many = ndimage.label(big)
+        if not many:
+            return tight
+        big = ndimage.binary_fill_holes(ids == np.bincount(ids[ids > 0]).argmax())
+        # it still has to be the same thing, and it has to end somewhere before it runs on into everything else
+        whole = big.sum() / m.sum()
+        return big if (big & m).sum() > .75 * m.sum() and 1.1 < whole < 2.4 and (big[at] & (far > out - 2)).sum() < .03 * big.sum() else tight
+
+    def settled(self, q, reach=16):
+        """how far some water moved. it lies where it looks the most different from what's right around it, and the same all over"""
+        lab, (ys, xs), (b, a) = self.p.lab, np.nonzero(q), np.nonzero(fit.grow(q, 7) & ~fit.grow(q, 2))
+        best, at = -1e9, (0, 0)
+        for dy in range(-reach, reach + 1, 2):
+            for dx in range(-reach, reach + 1, 2):
+                here, there = (lab[np.clip(y + dy, 0, self.p.h - 1), np.clip(x + dx, 0, self.p.w - 1)] for y, x in ((ys, xs), (b, a)))
+                good = np.linalg.norm(here.mean(0) - there.mean(0)) - .5 * np.linalg.norm(here.std(0)) - .25 * np.hypot(dx, dy)
+                if good > best:
+                    best, at = good, (dx, dy)
+        return at
+
+    def wet(self):
+        """the water on the painting. the drawing says about where it is, and its color says where it ends. nobody walks through it"""
+        out, floor, lab = np.zeros((self.p.h, self.p.w), bool), np.zeros((self.p.h, self.p.w), bool), self.p.lab
+        for f in self.floors:
+            floor |= f['m']
+        key = np.clip(((lab + (0, 128, 128)) / 7).astype(int), 0, 39) @ (1600, 40, 1)
+        for q in fit.pieces(self.m.mask(self.d.water & ~self.d.walk), 20):
+            q = fit.moved(q, *self.settled(q))
+            close, sand = fit.grow(q, 16) & self.p.solid, floor & fit.grow(q, 48) & ~fit.grow(q, 16)
+            if sand.sum() < 60:
+                out |= q
+                continue
+            here, there = (ndimage.gaussian_filter(np.bincount(key[m], minlength=64000).reshape(40, 40, 40).astype(float), 1).ravel() / m.sum() for m in (q, sand))
+            like = close & (here[key] > 1.6 * there[key]) & (here[key] > 2e-4)
+            like = ndimage.binary_opening(ndimage.binary_closing(like, np.ones((3, 3)), 2), np.ones((3, 3)))
+            ids, many = ndimage.label(like)
+            touch = np.bincount(ids[q], minlength=many + 1)
+            touch[0] = 0
+            like = ndimage.binary_fill_holes(np.isin(ids, np.nonzero(touch >= 12)[0]))
+            out |= like if .35 * q.sum() < like.sum() < 3 * q.sum() else q
+        return out
+
+    def level(self):
+        """stairs belong to the floor they start on and to the one they lead up to. a third one that's only next to them doesn't count, or nothing fits together"""
+        high = lambda i: self.floors[i]['h']
+        for i, f in enumerate(self.floors):
+            if f['link'] is None:
+                continue
+            ends = [a if b == i else b for a, b, tied in self.touch if tied and i in (a, b) and self.floors[a if b == i else b]['link'] is None]
+            if len({round(high(e) * 2) for e in ends}) < 3:
+                continue
+            up, low = (min((abs(high(e) - h), high(e)) for e in ends)[1] for h in f['link']['floors'])
+            self.touch = [(a, b, tied and not (i in (a, b) and (e := a if b == i else b) in ends and min(abs(high(e) - up), abs(high(e) - low)) > .3)) for a, b, tied in self.touch]
+        wet = self.wet()
+        for f in self.floors:
+            if f['link'] is None:
+                f['m'] &= ~wet
+        many = len(self.say)
+        super().level()
+        if len(self.say) == many:
+            return
+        # too many heights for the game. the high ones are above the low ones anyway, and the brush does the rest
+        for f in self.floors:
+            if f['link'] is None:
+                f['level'] = 40 + 20 * min(3, len({round(g['h'] / 2) for g in self.floors if g['link'] is None and g['h'] < f['h'] - 1.5}))
+        for f in self.floors:
+            if f['link'] is not None and (ends := sorted({self.floors[e]['level'] for e in f['ends']})):
+                f['level'] = ends[0] if len(ends) == 1 else fit.RAMP.get((ends[0], ends[-1]), ends[0] + 10)
 
     def walkable(self):
         self.keep('walkable')

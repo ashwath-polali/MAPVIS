@@ -95,7 +95,7 @@ describe('what goes out for a move', () => {
   })
 
   it('is seen from above when the game is', () => {
-    const png = new Uint8Array(32), of = (game: string) => orders('moves', { words: read(`GAME\n${game}`), move: boil, still: png, file: () => null, ours: () => png, onto: () => png })[0].body.view
+    const png = new Uint8Array(32), of = (game: string) => orders('moves', { words: read(`GAME\n${game}`), move: boil, still: png, file: () => null, ours: () => png, onto: () => png, rough: (b: Uint8Array) => b })[0].body.view
     expect([of('A kitchen seen from above.'), of('A kitchen.')]).toEqual(['low top-down', 'side'])
   })
 })

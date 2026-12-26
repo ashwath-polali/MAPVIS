@@ -114,3 +114,5 @@
 .p-frame.paint .big_ .line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-frame.paint .big_ .line span + span { flex: none; color: var(--teal); }
 .p-frame.paint .big_ .p-pick { justify-content: center; }
+.p-frame.paint .counts .p-btn { justify-content: center; }
+.p-frame.paint .counts .line { margin: 6px 0 0; }

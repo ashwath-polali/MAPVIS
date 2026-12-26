@@ -1,5 +1,5 @@
 // before anybody pays, somebody who hasn't seen the island gets its big things: each one alone, as small as in the game, and four words. what nobody sees now, nobody sees when it's painted
-import { plain } from './first.ts'
+import { isMany, front, plain } from './first.ts'
 import type { Look, Sight } from './look.ts'
 import type { Drawn, Pix } from './pics.ts'
 
@@ -9,8 +9,9 @@ export type Saw = { saw: string; px: number }
 const SIZES = /\b(giant|huge|big|great|old|little|small|tiny|tall|long|wide|high|fallen|broken|crooked|half|whole|white|black|gold|golden|silver|red|blue|green|yellow|orange|purple|pink|brown|gray|grey|dark|bright|wooden|stone|snowy|jumping|flying|sleeping|our|my|the|an?)\b\s*/g
 /** how somebody would call it: a trout, a chess king, reeds */
 export function wordOf(name: string): string {
-  const all = plain(name), n = all.replace(SIZES, '').trim() || all, last = n.split(' ').slice(-2).join(' ')
-  return /[^s]s$/.test(last) ? last : `${/^[aeiou]/.test(last) ? 'an' : 'a'} ${last}`
+  // a bus with a garden on its roof is a school bus, and nobody has to pick "an its roof"
+  const all = front(plain(name)), n = all.replace(SIZES, '').trim() || all, last = n.split(' ').slice(-2).join(' ')
+  return /[^s]s$/.test(last) && isMany(last) ? last : `${/^[aeiou]/.test(last) ? 'an' : 'a'} ${last}`
 }
 
 // things with about the same outline, so the right word isn't the only one that could be it

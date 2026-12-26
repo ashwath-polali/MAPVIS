@@ -91,7 +91,9 @@ export function doneBy(r: Ring, plan: Plan): number[] {
   if (r.kind === 'dock') return plan.blocks.flatMap((b, i) => (b.kind === 'dock' ? [i] : []))
   const said = plan.blocks.flatMap((b, i) => (b.answers === r.says || pathOf(plan, i).some((g) => plan.groups![g].answers === r.says) ? [i] : []))
   if (said.length) return said
-  const meant = plan.blocks.flatMap((b, i) => (meansIt(r, b.name) || pathOf(plan, i).some((g) => meansIt(r, plan.groups![g].name)) ? [i] : []))
+  // something giant made from words is what somebody typed, whatever it's called
+  const typed = (b: Block) => b.parts?.find((p) => typeof p.painted === 'string')?.painted as string | undefined
+  const meant = plan.blocks.flatMap((b, i) => (meansIt(r, b.name) || meansIt(r, typed(b), r.kind === 'big' ? 1 : undefined) || pathOf(plan, i).some((g) => meansIt(r, plan.groups![g].name)) ? [i] : []))
   // right in the ring one of its words is enough
   return meant.length ? meant : plan.blocks.flatMap((b, i) => (b.name && !isLaid(b) && Math.hypot(middleOf(b)[0] - r.at[0], middleOf(b)[1] - r.at[1]) < r.wide && meansIt(r, b.name, 1) ? [i] : []))
 }

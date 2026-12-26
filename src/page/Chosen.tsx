@@ -50,6 +50,17 @@ function Dyes({ dyes }: { dyes: Dye[] }) {
   )
 }
 
+/** a painted picture in shades of one color, so a skull, its ribs and a tail can be one whale. it can always have its own ones again */
+function Shades({ hands }: { hands: Hands }) {
+  const all = hands.chosen.map((i) => cardOf(hands.plan.blocks[i])!), now = all.every((p) => String(p.dyed) === String(all[0].dyed)) ? all[0].dyed : null
+  return (
+    <Part className="colors shades">
+      <Btn on={now === undefined} go={() => hands.dyeCards(null)}>Its own colors</Btn>
+      <Swatches now={now ?? null} set={(c) => hands.dyeCards(c)} />
+    </Part>
+  )
+}
+
 const SAID: Record<string, string> = { ...Object.fromEntries(Object.entries(LIQUIDS).map(([k, q]) => [k, q.name])), x: 'Right', y: 'Left', null: 'None', gable: 'Pointed', hip: 'Tent', 'stripes y': 'Stripes' }, word = (v: unknown) => SAID[String(v)] ?? String(v)[0].toUpperCase() + String(v).slice(1)
 /** lengths are in Thors here too, and how many of something is just a number */
 const LONG = ['wide', 'gate', 'rise', 'long', 'up', 'sag', 'slab', 'gap', 'h2'], TENTH = ['lean', 'arch']
@@ -165,6 +176,7 @@ export function Chosen({ stage, keep, gone, children }: { stage: Stage; keep: (n
       <This stage={stage} />
       <Exact stage={stage} />
       {!cardOf(b) && <Dyes key={many ? 'many' : `colors ${i}`} dyes={dyesOf(hands, b)} />}
+      {hands.chosen.every((k) => cardOf(hands.plan.blocks[k])) && <Shades hands={hands} />}
       {/* DRAW ON IT: page/Side.tsx comes in here, right under the colors */}
       {children}
       {!many && b.kind === 'land' && !plan.blocks.some((q) => q.kind === 'hill') && <Part><Btn tip="Rock along the back of it" go={() => hands.raise()}>Raise the back</Btn></Part>}

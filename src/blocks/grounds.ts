@@ -74,7 +74,7 @@ export class Grounds {
   protected sand: { plate: Plate; feet: Line[]; piece?: Piece; rocks?: Piece } | null = null
   protected waits = false
   protected bare = false
-  protected lays: Lay[] = []
+  lays: Lay[] = []
   protected grounds: Piece[] = []
   protected memory = new Memory()
   protected last = new Map<number, Piece>()

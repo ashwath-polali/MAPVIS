@@ -11,7 +11,7 @@ import { Reveal, Waiting } from './reveal.ts'
 import { useWindow } from './window.ts'
 
 /** still is the drawing, waits is while it gets painted, comes is the painting the moment it's there, and both is the line somebody can drag */
-export interface Shown { from: Pix | null; to: Pix | null; mode: 'still' | 'waits' | 'comes' | 'both'; key: string; drawn: Drawn | null; lit: string[]; island: boolean; /** only this gets painted again, and from is the painting before that */ part?: Box }
+export interface Shown { from: Pix | null; to: Pix | null; mode: 'still' | 'waits' | 'comes' | 'both'; key: string; drawn: Drawn | null; lit: string[]; island: boolean; /** the line between the two begins in the middle */ half?: boolean; /** only this gets painted again, and from is the painting before that */ part?: Box }
 
 /** the free room between the tools and the words, on the picture of the sea */
 const ROOM = { x: 702, y: 472, w: 1000, h: 696 }
@@ -64,7 +64,7 @@ export function Isle({ shown, pins, choose, came, wide, low, near, frame, pick, 
   useEffect(() => {
     if (!to || (mode !== 'comes' && mode !== 'both')) return
     sharp(right.current!, canvasOf(to), w, h)
-    if (mode === 'both' || !from) { cut(0); return came(key) }
+    if (mode === 'both' || !from) { cut(shown.half && from && !near && !seenAll().includes(key) ? 50 : 0); return came(key) }
     if (seenAll().includes(key)) { cut(near ? 0 : 50); return came(key) }
     came('')
     const still = still_(), fresh = part ? news(from, to) : null, some = fresh && new Repaint(from, to, fresh), all = part ? null : new Reveal(from, to, undefined, island ? 1 : 0.8), on = easel(), long = some?.long ?? all?.long ?? 0

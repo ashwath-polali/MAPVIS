@@ -1,3 +1,4 @@
+import { rough } from '../src/paint/rough.ts'
 import { crc32, deflateSync, inflateSync } from 'node:zlib'
 
 const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }
@@ -119,3 +120,6 @@ export function onto(b: Uint8Array, side: number, x: number, y: number): Uint8Ar
   for (let j = 0; j < from.h; j++) rgba.set(from.rgba.subarray(j * from.w * 4, (j + 1) * from.w * 4), ((y + j) * side + x) * 4)
   return png({ w: side, h: side, rgba })
 }
+
+/** a drawing the way the painter gets it when it's only a sketch */
+export const roughly = (b: Uint8Array): Uint8Array => png(rough(pixels(b)))

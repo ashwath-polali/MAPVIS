@@ -14,7 +14,7 @@ import { onto, png } from '../server/png.ts'
 const box = (name: string | undefined, at: [number, number], size: [number, number, number], more: object = {}) => ({ kind: 'model', ...(name ? { name } : {}), at, parts: [{ shape: 'box', at: [0, 0, 0], size, color: '#d8c8a8' }], ...more }) as unknown as Block
 const land = { kind: 'land', h: 6, box: [-14, -14, 14, 14] } as unknown as Block
 const gray = (w: number, h: number) => png({ w, h, rgba: new Uint8Array(w * h * 4) })
-const orderOf = (plan: Plan) => orders('island', { words: read('ISLAND\nA beach. In the middle stands a giant wave.\n'), plan: plan as never, file: () => gray(600, 432), ours: () => gray(64, 64), onto })[0].body.description as string
+const orderOf = (plan: Plan) => orders('island', { words: read('ISLAND\nA beach. In the middle stands a giant wave.\n'), plan: { ...plan, exact: true } as never, file: () => gray(600, 432), ours: () => gray(64, 64), onto, rough: (b: Uint8Array) => b })[0].body.description as string
 const planOf = (...blocks: Block[]) => ({ id: 'a', name: 'a', blocks }) as Plan
 const page = (...blocks: Block[]) => new Hands(planOf(...blocks))
 

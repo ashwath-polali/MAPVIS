@@ -1,8 +1,9 @@
 import { artOf, cellsOf, MOST_COLORS, type Art } from './art.ts'
 import { edgeOf, pieces } from './cutout.ts'
+import { color } from './draw/colors.ts'
 import type { Line, Pt } from './draw/lines.ts'
 import { simpler } from './pencil/figure.ts'
-import type { Block, Part } from './plan.ts'
+import type { Block, Color, Part } from './plan.ts'
 import { FACES_US, footOf, isCard, wideFor, type Card } from './things/card.ts'
 
 // a picture from the painter becomes something that stands on the island. nothing in here knows a browser or a server
@@ -92,4 +93,31 @@ export function inGate(b: Block, x: number, y: number): boolean {
   if (!p) return false
   const [f0, f1] = footOf(p.art.front), [bx, by] = b.at as [number, number], u = ((x - bx - p.at[0] - (y - by - p.at[1])) * Math.SQRT1_2) / p.size[0] + 0.5, third = (f1 - f0) / 3
   return u > f0 + third && u < f1 - third
+}
+
+type Rgb = [number, number, number]
+const PLUM: Rgb = [34, 26, 44], CREAM: Rgb = [255, 244, 214], light = ([r, g, b]: Rgb) => 0.3 * r + 0.59 * g + 0.11 * b
+/** how strong a color is, and which way it goes round the wheel */
+const wheel = ([r, g, b]: Rgb): [strong: number, way: number] => { const most = Math.max(r, g, b), d = most - Math.min(r, g, b); return [d, d ? (60 * (most === r ? ((g - b) / d + 6) % 6 : most === g ? (b - r) / d + 2 : (r - g) / d + 4)) % 360 : 0] }
+const apart = (a: number, b: number) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d) }
+
+/** a painted picture in light and dark shades of one color, from dark plum over that color to a bright cream. ropes, nets, windows and lights in it that are clearly another color stay the way they are. null brings its own colors back */
+export function dyedCard(p: Card, to: Color | null): Card {
+  const art = p.art.front, own = p.own ?? art.colors, { dyed: _d, own: _o, ...rest } = p, back = { ...rest, art: { ...p.art, front: { ...art, colors: own } } } as Card
+  if (to === null) return back
+  const many = own.map(() => 0)
+  for (const c of cellsOf(art)) if (c) many[c - 1]++
+  const all = own.map((c, i) => { const rgb = color(c).map(Math.round) as Rgb, [strong, way] = wheel(rgb); return { rgb, n: many[i], l: light(rgb), strong, way } }), mids = all.filter((c) => c.l > 45 && c.l < 215)
+  // most of it is one color or a grey one, and that's what gets another one
+  const votes = Array.from({ length: 24 }, (_, k) => mids.reduce((n, c) => n + (c.strong > 24 && apart(c.way, k * 15) < 26 ? c.n * Math.min(1, c.strong / 60) : 0), 0)), about = votes.indexOf(Math.max(...votes)) * 15
+  // the middle of the ones that voted for it
+  const his = mids.filter((c) => c.strong > 24 && apart(c.way, about) < 26), top = (about + his.reduce((n, c) => n + (((c.way - about + 540) % 360) - 180) * c.n, 0) / (his.reduce((n, c) => n + c.n, 0) || 1) + 360) % 360
+  const sum = mids.reduce((n, c) => n + c.n, 0), grey = mids.reduce((n, c) => n + (c.strong <= 42 ? c.n : 0), 0) > sum * 0.55
+  // a red rope on pale wood isn't far away on the wheel, but it's a lot stronger than the wood
+  const usual = mids.reduce((n, c) => n + c.strong * c.n, 0) / (sum || 1)
+  const other = (c: (typeof all)[number]) => (grey ? c.strong > 74 && c.l > 38 : c.strong > 58 && c.l > 34 && apart(c.way, top) > (c.strong > 100 && c.strong > usual * 1.8 ? 24 : 48)) || (c.l > 140 && c.strong > 120 && apart(c.way, top) > 28), body = all.filter((c) => !other(c)).sort((a, b) => a.l - b.l), much = body.reduce((n, c) => n + c.n, 0)
+  const at = (part: number) => { let n = 0; for (const c of body) if ((n += c.n) >= much * part) return c.l; return 200 }, lo = Math.min(at(0.03), 50), hi = Math.max(at(0.97), lo + 40), main = color(to) as Rgb
+  const mix = (a: Rgb, b: Rgb, k: number) => a.map((v, i) => v + (b[i] - v) * k) as Rgb, steps: [number, Rgb][] = [[0, PLUM], [0.22, mix(PLUM, main, 0.24)], [0.45, mix(PLUM, main, 0.58)], [0.72, main], [0.88, mix(main, CREAM, 0.42)], [1, mix(main, CREAM, 0.78)]]
+  const shade = (l: number) => { const t = Math.max(0, Math.min(1, (l - lo) / (hi - lo))), k = Math.max(1, steps.findIndex(([s]) => t <= s)), [a, x] = steps[k - 1], [b, y] = steps[k]; return `#${mix(x, y, (t - a) / (b - a)).map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}` }
+  return { ...back, own, dyed: to, art: { ...p.art, front: { ...art, colors: all.map((c, i) => (other(c) ? own[i] : shade(c.l))) } } }
 }

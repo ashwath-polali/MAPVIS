@@ -1,6 +1,8 @@
 // one thing on a painting that isn't right. only a piece with that thing goes to the painter, for one generation, and only what's new about it
 // comes back into the painting. the dragon on the rock of Drama Club was made like this. nothing in here knows a browser or a server
 
+import { joined } from './closeup.ts'
+
 /** left, top, width and height on the painting */
 export type Box = [x: number, y: number, w: number, h: number]
 export interface Pic { w: number; h: number; rgba: Uint8Array }
@@ -53,10 +55,10 @@ export function into(old: Pic, piece: Pic, at: Box, box: Box): Pic {
     keep[i] = now[i * 4 + 3] > 127 && (other[i] ? many > 2 : many > 6) ? 1 : 0
   }
   const [bx, by, bw, bh] = [box[0] - px, box[1] - py, box[2], box[3]], inside = (x: number, y: number, more: number) => x >= bx - more && x < bx + bw + more && y >= by - more && y < by + bh + more
-  // when the painter did all of it over, only the thing itself comes in, or somebody sees a square on their island
+  // when the painter did all of it over, it runs into the old one where the two look alike, or somebody sees a square on their island
   let out = 0, all = 0
   for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) if (!inside(x, y, NEAR)) { all++; out += keep[y * side + x] }
-  if (out * 2 > all) for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) if (!inside(x, y, NEAR)) keep[y * side + x] = 0
+  if (out * 2 > all) return joined(old, { w: side, h: side, rgba: now }, at, { thing: box })
   // everything that hangs together comes in when some of it is at the thing. a lamp that nobody asked for somewhere else stays out
   const rgba = Uint8Array.from(old.rgba), blue = [0, 1, 2].map((c) => old.rgba[c])
   for (let i = 0; i < n; i++) {

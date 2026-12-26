@@ -2,8 +2,32 @@
 import { floorOf } from './wrong.ts'
 type Corners = [number, number][]
 
-/** python's floor with every piece of the drawing's floor it has missed as a whole, like a pier over the water. what it left out along a wall stays out */
-export function joined(py: Uint8Array, own: Uint8Array, w: number, h: number): Uint8Array {
+/** if a piece of the drawing's floor is on the painting too. the painter only took the drawing as a sketch, so there can be a cliff or bushes by now, and those have other colors than the floor python found.
+ *  what somebody built over the water or up a wall never looks like the ground around it, so that always counts */
+export function alike(rgba: ArrayLike<number>, py: Uint8Array, w: number, e: { whose: Uint16Array; names: { kind: string }[] }): (piece: number[]) => boolean {
+  const h = py.length / w, key = (p: number) => ((rgba[p * 4] >> 4) << 8) | ((rgba[p * 4 + 1] >> 4) << 4) | (rgba[p * 4 + 2] >> 4), blue = key(0), sky = (p: number) => rgba[p * 4 + 3] < 128 || (key(p) === blue && !py[0])
+  /** how much of the floor has every color, and how much of everything else in a part of the painting. a color counts for the ones next to it as well */
+  const colors = (x0: number, y0: number, x1: number, y1: number) => {
+    const raw = [new Float32Array(4096), new Float32Array(4096)], n = [0, 0]
+    for (let y = Math.max(0, y0); y < Math.min(h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(w, x1); x++) { const p = y * w + x; if (!sky(p)) { const k = py[p] ? 0 : 1; raw[k][key(p)]++; n[k]++ } }
+    return { n, wide: raw.map((a, k) => { const out = new Float32Array(4096); for (let c = 0; c < 4096; c++) if (a[c]) for (let r = -1; r < 2; r++) for (let g = -1; g < 2; g++) for (let b = -1; b < 2; b++) { const x = (c >> 8) + r, y = ((c >> 4) & 15) + g, z = (c & 15) + b; if (x >= 0 && y >= 0 && z >= 0 && x < 16 && y < 16 && z < 16) out[(x << 8) | (y << 4) | z] += a[c] / n[k] } return out }) }
+  }
+  const all = colors(0, 0, w, h)
+  if (all.n[0] < 400 || all.n[1] < 400) return () => true
+  return (piece) => {
+    let built = 0, x0 = w, y0 = h, x1 = 0, y1 = 0
+    for (const p of piece) { const x = p % w, y = (p - x) / w; if (BUILT.has(e.names[e.whose[p] - 1]?.kind)) built++; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
+    if (built > piece.length / 2) return true
+    // it has to look like the floor of the island, and like the one right next to it. stones that are a path up there can be water down here
+    const near = colors(x0 - 40, y0 - 40, x1 + 41, y1 + 41), dry = piece.filter((p) => !sky(p))
+    const like = ({ wide: [is, not] }: typeof all) => dry.reduce((n, p) => { const k = key(p); return n + Math.max(-3, Math.min(3, Math.log((is[k] + 1e-4) / (not[k] + 1e-4)))) }, 0) > 0
+    return dry.length > piece.length * 0.6 && like(all) && (near.n[0] < 400 || near.n[1] < 400 || like(near))
+  }
+}
+const BUILT = new Set(['dock', 'pier', 'quay', 'bridge', 'stairs', 'ladder', 'ramp', 'model', 'house', 'tower', 'roof'])
+
+/** python's floor with every piece of the drawing's floor it has missed as a whole, like a pier over the water, as long as it fits. what it left out along a wall stays out */
+export function joined(py: Uint8Array, own: Uint8Array, w: number, h: number, fits: (piece: number[]) => boolean = () => true): Uint8Array {
   if (py.length !== own.length) return py
   const pairs = new Map<number, Map<number, number>>(), far = new Uint8Array(w * h), out = py.slice()
   for (let p = 0; p < py.length; p++) if (py[p] && own[p]) { const m = pairs.get(own[p]) ?? new Map<number, number>(); m.set(py[p], (m.get(py[p]) ?? 0) + 1); pairs.set(own[p], m) }
@@ -32,7 +56,7 @@ export function joined(py: Uint8Array, own: Uint8Array, w: number, h: number): U
       if (far[p] >= 4) deep++
       for (const q of [p - 1, p + 1, p - w, p + w]) if (q >= 0 && q < far.length && far[q] && !seen[q] && (far[q] >= 4 || seen[p] < 5)) { seen[q] = far[q] >= 4 ? 1 : seen[p] + 1; all.push(q) }
     }
-    if (deep >= 40) for (const p of all) out[p] = level(own[p])
+    if (deep >= 40 && fits(all)) for (const p of all) out[p] = level(own[p])
   }
   return out
 }

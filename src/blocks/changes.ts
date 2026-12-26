@@ -15,6 +15,7 @@ import { without } from './handles.ts'
 import { Island, type Pull, type Was } from './island.ts'
 import { round, shifted } from './moved.ts'
 import { inserted } from './order.ts'
+import { cardOf, dyedCard } from './painted.ts'
 import type { Made } from './pencil/land.ts'
 import { seenOf, surfaceAt } from './pencil/rest.ts'
 import { apart, together } from './pencil/shapes.ts'
@@ -58,6 +59,10 @@ export class Changes extends Island {
       const seen = inNature(b, this.plan), now = dyed(seen, from, to)
       return { ...b, ...Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== seen[k as keyof Block])) }
     }))
+  }
+  /** every painted picture that is chosen in shades of one color, or in its own ones again */
+  dyeCards(to: Color | null) {
+    this.change(this.plan.blocks.map((b, i) => { const p = this.chosen.includes(i) ? cardOf(b) : null; return p ? { ...b, parts: [dyedCard(p, to)] } : b }))
   }
   /** what the island is made of. every color somebody picked himself stays */
   nature(nature: string) { this.replan({ ...this.plan, nature }) }

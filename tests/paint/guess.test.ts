@@ -39,3 +39,7 @@ it('asks about the big things of a real island once, and again when one of them 
     expect(n).toBeLessThanOrEqual(s.px)
   }
 })
+
+it('says what a thing is and not what it has on it', () => {
+  expect(words('old yellow school bus with a garden on its roof', [0, 0, 90, 40])).toContain('a school bus')
+})

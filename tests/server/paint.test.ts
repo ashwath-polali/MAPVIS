@@ -8,8 +8,9 @@ import { read as readPlan } from '../../src/blocks/file.ts'
 import { picture } from '../../src/blocks/picture.ts'
 import { full } from '../../src/paint/full.ts'
 import { pixelLab, pretend, type Came, type Painter, type Sent } from '../../server/painter.ts'
-import { pixels, png } from '../../server/png.ts'
+import { pixels, png, roughly } from '../../server/png.ts'
 import { sha256 } from '../../server/vault.ts'
+import { areas } from '../../src/paint/closeup.ts'
 import { KINDS as ALL, OURS, ROUND, WAYS, type Kind, type Order } from '../../src/paint/orders.ts'
 import { read } from '../../src/paint/words.ts'
 import { b64, listening, open, people, plainPng, pngOf, world, type Somebody, type World } from './helper.ts'
@@ -220,7 +221,7 @@ describe('the nine kinds', () => {
     }
     expect(Object.values(sent).flat().every((o) => o.key === KEY)).toBe(true)
     // the drawing that went out is the one in the map
-    expect((sent.island[0].body as Row).reference_images[0].image.base64).toBe(GUIDE.toString('base64'))
+    expect((sent.island[0].body as Row).reference_images[0].image.base64).toBe(Buffer.from(roughly(GUIDE)).toString('base64'))
     // our person goes first, and only once for every key
     expect(sent.host.map((o) => o.part)).toEqual(['style', '1'])
     expect(sent.host[1].body.style_character_id).toBe('person-1')
@@ -480,6 +481,109 @@ describe('one thing on a painting', () => {
     painter.sent.length = 0
     return { ...c, map, first }
   }
+  const CLOSER = /^Paint this piece of an island/
+  /** a painter who gives every square another shade of green, and keeps the water */
+  const close = (over: (n: number) => Came | null = () => null) => { let n = 0; painter.next = async (o) => {
+    if (!CLOSER.test(String(o.body.description))) return { state: 'done', pictures: [painting()] }
+    n++
+    const say = over(n), p = pixels(Buffer.from((o.body.image as { base64: string }).base64, 'base64'))
+    if (say) return say
+    for (let i = 0; i < p.rgba.length; i += 4) if (p.rgba[i + 2] < 200) p.rgba.set([90 + ((i * 7) % 60), 100 + n * 12, 40, 255], i)
+    return { state: 'done', pictures: [png(p)] }
+  } }
+  const richer = (p: Somebody, map: string, of: string, price?: number) => p.ask('POST', `/api/maps/${map}/paint`, { what: 'island', how: 'closer', of, price })
+  const part = (p: Somebody, map: string, of: string, at: number[], wish = '', how = 'part') => p.ask('POST', `/api/maps/${map}/paint`, { what: 'island', how, of, box: at, wish })
+
+  it('gets painted again from close up, one square after the other, for exactly what the page said', async () => {
+    const { member, map, first, money } = await start('closer'), shown = areas(await see(member, first)).length
+    close()
+    expect((await richer(member, map, first.id, shown + 1)).body).toMatchObject({ error: 'price', cost: shown })
+    expect(painter.sent).toHaveLength(0)
+    const { job } = (await richer(member, map, first.id, shown)).body
+    expect(job).toMatchObject({ state: 'painting', cost: shown, there: [0, shown], piece: { of: first.id, how: 'closer' }, root: job.id })
+    // every new state of the island comes to the page, and it's always the only picture there is
+    for (let n = 1; n <= shown; n++) {
+      const j = await look(member, job.id)
+      expect([j.there, j.pictures.length, j.state]).toEqual([[n, shown], 1, n < shown ? 'painting' : 'done'])
+    }
+    expect(painter.sent.map((o) => o.route)).toEqual(Array(shown).fill('edit-image-pixen'))
+    for (const o of painter.sent) expect(String(o.body.description).length).toBeLessThanOrEqual(1000)
+    expect((await money()).used).toBe(25 + shown)
+    // nothing of the first painting is left on the island, and the water is still the same
+    const now = await see(member, await look(member, job.id)), was = await see(member, first)
+    let old = 0, wet = 0
+    for (let i = 0; i < now.rgba.length; i += 4) { const blue = was.rgba[i + 2] > 200; if (blue) wet += now.rgba[i + 2] === was.rgba[i + 2] && now.rgba[i] === was.rgba[i] ? 0 : 1; else old += now.rgba[i] === was.rgba[i] && now.rgba[i + 1] === was.rgba[i + 1] && now.rgba[i + 2] === was.rgba[i + 2] ? 1 : 0 }
+    expect([wet, old < 40]).toEqual([0, true])
+    // and it can be kept like every other one
+    const j = await look(member, job.id)
+    expect((await save(member, map, { 'drafts/island.png': { paint: j.id, n: j.pictures[0].n } })).status).toBe(200)
+  })
+
+  it('goes on after a stop without paying twice, and a square that never comes does not end it', async () => {
+    const { member, map, first, money } = await start('stops')
+    close((n) => (n === 2 ? { state: 'refused', say: 'PixelLab said no.' } : null))
+    const { job } = (await richer(member, map, first.id)).body, all = job.squares.length
+    expect((await look(member, job.id)).there).toEqual([1, all])
+    // the page is closed, the server starts again, and somebody else looks in the meantime
+    expect((await paint(member, map, 'island', 'more trees')).body.error).toBe('painting')
+    expect((await richer(member, map, first.id)).body.error).toBe('painting')
+    const end = await ready(member, job.id)
+    expect(end).toMatchObject({ state: 'done', cost: all - 1, there: [all - 1, all], say: "One part didn't come back, so it stayed like before." })
+    expect(painter.sent).toHaveLength(all)
+    await look(member, job.id)
+    expect(painter.sent).toHaveLength(all)
+    expect((await money()).used).toBe(25 + all - 1)
+  })
+
+  it('is lost when the server stopped in the middle of a square, and only that one', async () => {
+    const { member, map, first } = await start('halfway')
+    close()
+    const { job } = (await richer(member, map, first.id)).body, all = job.squares.length
+    await look(member, job.id)
+    await w.site.db.run("update paintings set parts = jsonb_set(jsonb_set(parts, '{1,state}', '\"sending\"'), '{1,since}', '0') where id = $1", [job.id])
+    const end = await ready(member, job.id)
+    // nobody knows if that one was painted, so it counts, and it never goes out again
+    expect(end).toMatchObject({ state: 'done', cost: all, there: [all - 1, all] })
+    expect(painter.sent).toHaveLength(all - 1)
+  })
+
+  it('one square can be done again with words, and one click brings back how it was', async () => {
+    const { member, map, first, money } = await start('parts')
+    close()
+    const round = await ready(member, (await richer(member, map, first.id)).body.job.id), at = round.squares[0], paid = (await money()).used
+    painter.sent.length = 0
+    const again = (await part(member, map, round.id, at, 'the grass has red flowers')).body.job, now = await ready(member, again.id)
+    expect(now).toMatchObject({ state: 'done', cost: 1, root: round.id, squares: round.squares, piece: { of: round.id, box: at, how: 'part' } })
+    expect(painter.sent).toHaveLength(1)
+    expect(painter.sent[0].body.description).toContain('Very important')
+    const [a, b] = [await see(member, round), await see(member, now)]
+    // nothing outside of the square is different
+    for (let i = 0; i < a.rgba.length; i += 4) { const x = (i / 4) % a.w, y = (i / 4 / a.w) | 0; if (x < at[0] || y < at[1] || x >= at[0] + at[2] || y >= at[1] + at[3]) if (a.rgba[i] !== b.rgba[i] || a.rgba[i + 1] !== b.rgba[i + 1]) throw new Error(`${x} ${y}`) }
+    // back costs nothing, needs no painter and is the one from before dot for dot. once more is the new one again
+    const back = (await part(member, map, now.id, at, '', 'back')).body.job
+    expect(back).toMatchObject({ state: 'done', cost: 0, piece: { how: 'back' } })
+    expect((await see(member, back)).rgba).toEqual(a.rgba)
+    expect((await see(member, (await part(member, map, back.id, at, '', 'back')).body.job)).rgba).toEqual(b.rgba)
+    // another part goes back to the first painting, and the rest of the island stays
+    const other = round.squares.at(-1), far = (await part(member, map, now.id, other, '', 'back')).body.job, c = await see(member, far), was = await see(member, first), mid = ((other[1] + 128) * c.w + other[0] + 128) * 4
+    expect([...c.rgba.subarray(mid, mid + 3)]).toEqual([...was.rgba.subarray(mid, mid + 3)])
+    expect(painter.sent).toHaveLength(1)
+    expect((await money()).used).toBe(paid + 1)
+  })
+
+  it('needs a yes, somebody who may paint, enough money and a painting that has parts', async () => {
+    const { member, other, owner, map, first, group } = await start('mayclose', 27)
+    close()
+    await owner.ask('PUT', `/api/groups/${group}/people/${other.id}`, { role: 'viewer' })
+    expect((await richer(other, map, first.id)).status).toBe(403)
+    expect((await richer(member, map, first.id)).body).toMatchObject({ error: 'money' })
+    expect((await part(member, map, first.id, [0, 0, 256, 256])).body.error).toBe('parts')
+    await owner.ask('PATCH', `/api/groups/${group}`, { most: 200 })
+    await w.site.db.run('update paintings set review_id = null where id = $1', [first.id])
+    expect((await richer(member, map, first.id)).body).toMatchObject({ error: 'yes' })
+    expect(painter.sent).toHaveLength(0)
+  })
+
   const see = async (p: Somebody, job: Row) => pixels((await p.ask('GET', job.pictures.at(-1).url)).bytes)
 
   it('goes out as a small square for 1, and only what is new comes back into the painting', async () => {
@@ -512,14 +616,14 @@ describe('one thing on a painting', () => {
     expect(painter.sent).toHaveLength(2)
   })
 
-  it('stands on the yes of its painting, ten times, and takes nothing away from the big ones', async () => {
+  it('stands on the yes of its painting, twenty times, and takes nothing away from the big ones', async () => {
     const { member, helper, owner, other, map, first, money } = await start('ten', 100, 2)
-    for (let i = 0; i < 10; i++) expect((await small(member, map, first.id, `more flowers ${i}`)).status).toBe(200)
-    expect((await small(member, map, first.id, 'more flowers 10')).body).toMatchObject({ error: 'yes', say: 'That yes was good for 10 small changes. Ask again for a new painting.' })
+    for (let i = 0; i < 20; i++) expect((await small(member, map, first.id, `more flowers ${i}`)).status).toBe(200)
+    expect((await small(member, map, first.id, 'more flowers 20')).body).toMatchObject({ error: 'yes', say: 'That yes was good for 20 small changes. Ask again for a new painting.' })
     // the yes was good for two whole ones, and the second one is still there
     expect((await paint(member, map, 'island', 'more trees')).status).toBe(200)
     expect((await paint(member, map, 'island', 'even more trees')).body.error).toBe('yes')
-    expect((await money()).used).toBe(60)
+    expect((await money()).used).toBe(70)
     for (const p of [helper, owner]) expect((await small(p, map, first.id, 'the roof is green')).status).toBe(403)
     expect((await small(other, map, first.id)).status).toBeGreaterThan(400)
   })

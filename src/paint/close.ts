@@ -6,7 +6,7 @@ import type { Box } from './piece.ts'
 import { H, hit, START, W, type Shape, type Stage } from './stage.ts'
 
 /** one thing to look at: what it's called, the question about it and where it is */
-export interface Stop { name: string; ask: string; box: Box; /** nobody drew it. lit is what of it stands in the light, and gone is when somebody took it out */ extra?: Extra; lit?: Uint8Array; gone?: boolean }
+export interface Stop { name: string; ask: string; box: Box; /** nobody drew it. lit is what of it stands in the light, and gone is when somebody took it out */ extra?: Extra; lit?: Uint8Array; gone?: boolean; /** it's one of the squares the island was painted in from close up, and which one */ square?: number }
 /** something nobody drew, and what was said about it */
 export const undrawn = (e: Extra, out?: boolean): Stop => ({ name: `extra ${e.box}`, ask: out ? "It's gone." : "You didn't draw this.", box: e.box, extra: e, ...(out ? { gone: true } : { lit: e.mask }) })
 

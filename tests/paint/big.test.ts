@@ -10,7 +10,7 @@ const scene = (...things: object[]) => JSON.stringify({ v: 2, floor: null, walls
 const WORDS = 'GAME\nA dark harbor.\n\nTHINGS\npirate ship: a tall wooden ship with torn red sails\nstorm wall: a dark sky full of heavy clouds\ncannon ball: a round black iron ball\n'
 const SCENE = scene(box('t1', 'pirate ship', 240, 180), box('t2', 'pirate ship 2', 120, 90), box('t3', 'storm wall', 640, 300), box('t4', 'cannon ball', 16, 16))
 const files = (s: string) => (n: string) => (n === 'tool/stage.json' ? new TextEncoder().encode(s) : null)
-const ask = (s: string, more = {}) => ({ words: read(WORDS), file: files(s), ours: () => new Uint8Array(32), onto: () => new Uint8Array(32), ...more })
+const ask = (s: string, more = {}) => ({ words: read(WORDS), file: files(s), ours: () => new Uint8Array(32), onto: () => new Uint8Array(32), rough: (b: Uint8Array) => b, ...more })
 const said = (o: { body: Record<string, unknown> }) => String(o.body.description)
 
 describe('a thing that is big in the game', () => {

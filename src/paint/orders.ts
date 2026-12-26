@@ -1,5 +1,5 @@
 import type { Plan } from '../blocks/plan.ts'
-import { NATURES, natureOf } from '../blocks/nature.ts'
+import { natureOf } from '../blocks/nature.ts'
 import { isHole } from '../blocks/holes.ts'
 import { wholes } from '../blocks/whole.ts'
 // what gets asked for to get each painting. these are the requests of npm run paint in the engine (scripts/paint/recipes.mjs and
@@ -8,6 +8,7 @@ import { wholes } from '../blocks/whole.ts'
 import { moveOrder, type Move } from './moves.ts'
 import { bigOnes, little, papers, saidOf, SCENES, sizesIn, TRIES, type Sizes } from './big.ts'
 import { front, plain as bareName } from './first.ts'
+import { besides, groundOf, squareSaid, type On } from './richly.ts'
 import { shrinks } from './shrink.ts'
 import { heard, lies, PEOPLE, type Thing, type Words } from './words.ts'
 
@@ -34,8 +35,8 @@ export const FROM: Record<Kind, string[]> = {
 }
 
 /** the pictures of the game that show the painter how everything has to look. they don't lie in this repo, because everybody can read it */
-export const OURS: Record<Kind | 'style', string[]> = {
-  island: ['island', 'evening', 'sea'], giant: [], game: ['place', 'evening'], things: [], moves: [], host: [], breathing: [], busy: [], cover: [],
+export const OURS: Record<Kind | 'style' | 'exact', string[]> = {
+  island: ['skillsusa', 'game-design'], exact: ['island', 'evening', 'sea'], giant: [], game: ['place', 'evening'], things: [], moves: [], host: [], breathing: [], busy: [], cover: [],
   face: ['spanish-teacher', 'track-coach', 'boy-sweater', 'track-captain', 'orchestra-director', 'geography-teacher'].map((f) => `face-${f}`),
   trophy: ['apple', 'stamp', 'torch', 'crest'].map((k) => `keepsake-${k}`), style: WAYS.map((w) => `person-${w}`),
 }
@@ -45,7 +46,7 @@ export type Piece = { kind: string; name?: string; of?: string; top?: unknown; s
 export type Ask = {
   words: Words
   /** the drawing of the island in blocks, for the names of what's on it and what its ground is */
-  plan?: { blocks: Piece[]; edges?: string; nature?: string; time?: 'evening' | 'night' }
+  plan?: { blocks: Piece[]; edges?: string; nature?: string; time?: 'evening' | 'night'; /** the painting has to lie on the drawing exactly, for a court or a floor with squares */ exact?: boolean }
   /** what should be different this time */
   wish?: string
   /** the giant thing, the way somebody typed it */
@@ -65,6 +66,8 @@ export type Ask = {
   still?: Bytes
   /** a picture on a bigger empty one, as a png */
   onto(png: Bytes, side: number, x: number, y: number): Bytes
+  /** a drawing made rough, see rough.ts */
+  rough(png: Bytes): Bytes
 }
 export type Order = { part: string; route: string; body: Record<string, unknown>; price: number; /** it's a picture from edge to edge, and how big it gets when it was painted at half its size */ whole?: true; to?: [number, number] }
 
@@ -193,11 +196,6 @@ const GROUND: Record<string, [plain: string, said: string]> = {
   moss: ['moss', 'the moss is deep and soft with ferns in it'], dirt: ['earth', 'the earth is trodden, with small stones and weeds along its edges'],
   snow: ['snow', 'the snow lies soft and deep with blue shade in its hollows'], rock: ['rock', 'the bare rock has ledges, cracks and moss in its joints'],
 }
-/** which of them a floor is, when it takes its ground from what the island is made of */
-const groundOf = (top: unknown, nature = 'lawn') => {
-  const of = top ?? NATURES[nature]?.top ?? 'grass'
-  return nature === 'lava' && (top === undefined || of === NATURES.lava.top) ? 'lava ground' : typeof of === 'string' && of in GROUND ? of : 'own ground'
-}
 const LOW = 'The sun is very low in the upper right, just outside the picture. What faces right glows in honey, peach and cream with a thin bright edge. What faces left lies in cool navy, plum and teal shade with long soft shadows. All windows and lanterns are lit.'
 const cap = (s: string) => `${s.slice(0, 1).toUpperCase()}${s.slice(1)}`, listed = (all: string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? '')
 /** one box with a name on it. the painter leaves it a box and paints what's meant somewhere next to it */
@@ -217,9 +215,52 @@ function shorter(use: string, most = 500): string {
   return use
 }
 
+/** the words that worked on the real painter. a drawing it has to line up with gets colored in, and a rough sketch gets painted. whoever changes them tries them there again */
+const SKETCH = {
+  guide: 'a quick rough sketch by somebody who cannot draw. Take from it only roughly where things are. Its shapes, its colors, its flat surfaces and its proportions are all wrong. Paint everything new, in your own better shapes, bigger, richer and with real volume.',
+  like: 'a finished island in the same game by the same painter. The new picture has the same quality: the same brush strokes, pixel size, camera angle, warm light, strong colors, big things full of detail, worn stone and thick plants. Do not copy its houses or its layout.',
+  is: (when: string) => `A finished hand painted island for a dark fantasy adventure game ${when}, seen from high above at an angle, the same camera angle as the other islands.`,
+  floors: 'Every floor is flat and wide and easy to walk on, and ways and wide stairs connect them. A person is as tall as a door, about 24 pixels.',
+  sun: 'The sun is very low in the upper right. What faces it glows in honey, peach and cream with a thin bright edge, what faces left lies in cool navy, plum and teal shade with long soft shadows.',
+  full: 'Every surface is full of small worn detail, nothing is plain or empty.',
+  how: 'Painterly pixel art with hard square pixels, rich color, soft plum and teal edges. Round the island only plain flat bright blue, no water, no waves. No people, no words.',
+}
+const whenOf = (time?: 'evening' | 'night') => (time === 'night' ? 'at night' : time === 'evening' ? 'late in the evening' : 'at golden hour')
+/** the drawing is only a sketch, and it goes there rough, because a clean one gets traced. what counts are the words. when there's room left it fills up with what stands on the drawing and what that's made of */
+function sketched(a: Ask, guide: Bytes): Order['body'] {
+  const plan = a.plan!, over = (text: string) => [...text].length - MOST, light_ = `${plan.time ? DARK[plan.time] : SKETCH.sun} ${SKETCH.full}`
+  const all = (look: string, floors: string) => [`${SKETCH.is(whenOf(plan.time))} ${look}`, floors, light_, SKETCH.how].filter(Boolean).join('\n\n')
+  const boxes = wholes(plan as unknown as Plan).filter((o) => !isHole(o.block) && o.who.length === 1 && boxed(o.block as unknown as Piece)).map((o) => o.name!), named = [...new Set(boxes)].slice(0, 3)
+  const more = [...(named.length ? [`The plain box${named.length > 1 ? 'es' : ''} in the sketch ${named.length > 1 ? 'are' : 'is'} the ${listed(named)}.`] : [])]
+  let text: string | undefined, long = 0
+  for (const words of shrinks(short(a.words.text.ISLAND))) {
+    let look = `${short(words)}.${wished(a)}`.trim()
+    // the short sentence about the floors goes before anything somebody wrote himself
+    const floors = [SKETCH.floors, 'Every floor is flat and wide and easy to walk on.'].find((f) => over(all(look, f)) <= 0)
+    long ||= over(all(look, ''))
+    if (!floors) continue
+    for (const m of more) if (over(all(`${look} ${m}`, floors)) <= 0) look = `${look} ${m}`
+    const rest: string[] = [], said = () => (rest.length ? `${look} ${cap(rest.join(', '))}.` : look)
+    for (const x of besides(plan as unknown as Plan, look)) { rest.push(x); if (over(all(said(), floors)) > 0) rest.pop() }
+    text = all(said(), floors)
+    break
+  }
+  if (!text) throw new Cant(`That's ${Math.max(long, 1)} letters too long for the painter.`)
+  return { description: text, image_size: size(guide), no_background: false, reference_images: [along(a.rough(guide), SKETCH.guide), ...OURS.island.map((n) => along(a.ours(n), SKETCH.like))] }
+}
+
+/** one square of a painting that's there already, painted again from close up. it hears by name what stands in it and what that's made of */
+export function closeOrder(part: string, png: Bytes, on: On, { time, wish, round = 1, n = 0 }: { time?: 'evening' | 'night'; wish?: string; round?: number; n?: number } = {}): Order {
+  const from = `Paint this piece of an island as finished, very detailed pixel art, as rich as the best hand painted game, seen from above at an angle ${whenOf(time)}:`
+  const to = `${time ? 'Only the lamps, windows and fires are warm, the rest lies in navy, plum and teal, and every shape stays easy to see. ' : ''}Everything gets painted new with many shades of every color and thin dark plum edges, nothing stays flat. Keep every shape, size and place, add nothing big, and keep the plain flat blue the way it is. No people, no words.`
+  const said = wish?.trim() ? ` ${wanted(wish)}` : ''
+  return { part, route: 'edit-image-pixen', price: 1, body: { image: base64(png), description: fits(`${from} ${squareSaid(on, 1000 - from.length - to.length - said.length - 2)}${said} ${to}`, 1000), no_background: false, seed: 41 + n + (round - 1) * 100 } }
+}
+
 function island(a: Ask): Order['body'] {
   const guide = a.file('guide.png'), blocks = a.plan?.blocks ?? []
   if (!guide || !blocks.length) throw new Cant('There is no drawing of this island yet.')
+  if (!a.plan?.exact) return sketched(a, guide)
   // on a beach or a lawn nobody laid a floor of stone
   const open = blocks.some((b) => ['land', 'hill', 'ledge'].includes(b.kind)) && !blocks.some((b) => LAID.includes(b.kind))
   const tops = open ? [...new Set(blocks.filter((b) => FLOORS.includes(b.kind)).map((b) => groundOf(b.top, a.plan?.nature)))].map((t) => GROUND[t]).filter(Boolean) : []
@@ -227,7 +268,7 @@ function island(a: Ask): Order['body'] {
   // whole things and none of their parts: a keyboard, and not 24 keys
   const whole = wholes(a.plan as unknown as Plan).filter((o) => !isHole(o.block))
   const boxes = open ? [...new Set(whole.filter((o) => o.who.length === 1 && boxed(o.block as unknown as Piece)).map((o) => o.name!))].slice(0, 3) : [], grey = boxes.length === 1 ? plain(blocks.find((b) => b.name === boxes[0])!) : '', meant = boxes.length ? `The plain ${grey}box${boxes.length > 1 ? 'es are' : ' is'} the ${listed(boxes)}.` : ''
-  const time = a.plan?.time, when = time === 'night' ? 'at night' : time === 'evening' ? 'late in the evening' : 'at golden hour'
+  const time = a.plan?.time, when = whenOf(time)
   // a floor with a drawing or squares on it is the drawing, and old cracked stone stays cracked. neither of them is calm
   const drawn = blocks.some((b) => LAID.includes(b.kind) && (b.art || b.pattern)), broken = /\b(crack\w*|moss\w*|ruin\w*|broken|weed\w*|overgrown|crumbl\w*|rubble)\b/i.test(a.words.text.ISLAND)
   const slabs = [broken || drawn ? '' : SLABS, drawn ? 'Every square, line and drawing on a floor stays where it is, with the same number of squares.' : ''].filter(Boolean).join(' ')

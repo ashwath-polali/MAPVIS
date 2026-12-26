@@ -87,3 +87,10 @@ it('stays done when somebody gives the thing another name', () => {
   expect(isDone(r, plan({ name: 'surf shack' }))).toBe(false)
   expect(isDone(r, plan({ name: 'surf shack', answers: 'a giant wave' }))).toBe(true)
 })
+
+it('something giant made from words closes the wish of the idea, whatever it is called', () => {
+  const plan = { id: 'bay', name: 'Bay', blocks: [{ kind: 'land', h: 2, box: [-9, -9, 9, 9] }, { kind: 'model', name: 'bones', at: [0, 0], parts: [{ size: [6, 1, 4], at: [0, 0, 0], painted: 'a huge whale skull with an open mouth' }] }] } as never
+  const wish = { id: 'big', kind: 'big', says: 'the giant skeleton of a whale', at: [0, 0], wide: 6 } as never
+  expect(isDone(wish, plan)).toBe(true)
+  expect(isDone({ ...(wish as object), says: 'a giant wave' } as never, plan)).toBe(false)
+})

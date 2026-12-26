@@ -223,6 +223,11 @@ export const mapvis = {
   paintMove: (map: string, move: string, wish = '') => post<{ job: Job }>(`/api/maps/${p(map)}/paint`, { what: 'moves', move, wish }),
   /** one thing on a painting that's there already, for 1. box is where it is on that painting, and what comes back is the whole painting again */
   paintPiece: (map: string, what: 'island' | 'game', of: string, box: Box, wish: string, year?: number) => post<{ job: Job }>(`/api/maps/${p(map)}/paint`, { what, of, box, wish, ...(year && { year }) }),
+  /** all of an island once more from close up. price is what the page said it costs */
+  paintCloser: (map: string, of: string, price: number) => post<{ job: Job }>(`/api/maps/${p(map)}/paint`, { what: 'island', how: 'closer', of, price }),
+  /** one of its squares again, for 1, or the way it was before, for nothing */
+  paintPart: (map: string, of: string, box: Box, wish = '') => post<{ job: Job }>(`/api/maps/${p(map)}/paint`, { what: 'island', how: 'part', of, box, wish, price: 1 }),
+  partBack: (map: string, of: string, box: Box) => post<{ job: Job }>(`/api/maps/${p(map)}/paint`, { what: 'island', how: 'back', of, box }),
   /** answers when another picture is there, or after 25 seconds. ask again as long as state is 'painting', because that sends the next ones too */
   painting: (id: string) => ask<{ job: Job }>('GET', `/api/paint/${id}`),
   /** the owner looked at PixelLab, and a lost one was never painted. so the group gets it back */

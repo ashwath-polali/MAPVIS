@@ -15,7 +15,7 @@ const png = new Uint8Array(40)
 new DataView(png.buffer).setUint32(16, 512)
 new DataView(png.buffer).setUint32(20, 512)
 /** everything the painter reads about it */
-const sent = (plan: Plan, text: string) => String(orders('island', { words: words(put('', 'ISLAND', text)), plan: plan as never, file: () => png as never, ours: () => png as never } as never)[0].body.description)
+const sent = (plan: Plan, text: string) => String(orders('island', { words: words(put('', 'ISLAND', text)), plan: { ...plan, exact: true } as never, file: () => png as never, ours: () => png as never } as never)[0].body.description)
 
 it('the trout is first and has its own colors, and nothing on the picture is missing', { timeout: 60000 }, () => {
   const { plan, idea, pic } = student('fishing'), t = letter(plan, idea, pic)
