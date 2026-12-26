@@ -7,6 +7,7 @@ import { missing, No } from './no.ts'
 import type { Me, Site } from './site.ts'
 import { forTheGame, type Spot } from './spots.ts'
 import { sha256 } from './vault.ts'
+import { base, read as scene } from '../src/finish/game/kept.ts'
 
 // what's in the game. the game and play.py read it without an account, at the address the old mapvis had
 
@@ -97,14 +98,21 @@ export async function publishedFile(site: Site, slug: string, version: string, n
   return { body, kind: KINDS[ending(full)] }
 }
 
+/** the boxes on its Scenes that nobody has painted yet, as { its name in the code: [wide, high, color] }, so the game on somebody's computer shows them the way they were drawn */
+async function boxesOf(site: Site, m: Row): Promise<Record<string, [number, number, string]>> {
+  const scenes = ['tool/stage.json', 'tool/stage-2.json', 'tool/stage-3.json', 'tool/stage-4.json'].flatMap((n) => (m.files[n] ? [`maps/${m.id}/${m.files[n][0]}`] : []))
+  const kept = await Promise.all(scenes.map(async (key) => scene((await site.files.get(key))?.toString('utf8') ?? null)))
+  return Object.fromEntries(kept.flatMap((k) => k?.things ?? []).filter((t) => t.kind === 'box' && !t.look).reverse().map((t) => [base(t.name), [Math.round(t.w), Math.round(t.h), t.color ?? '#9aa0aa']]))
+}
+
 /** what was saved last, for play.py on the computer of somebody who may see it */
 export async function working(site: Site, me: string, slug: string) {
-  const m = await find(site.db, me, slug), at = new Date(m.changed_at).toISOString(), version = `now-${m.rev}`
-  if (!m.files['map/map.json'] || !m.files['map/levels.png'] || !m.files['map/scene.png']) throw new No(404, 'not ready', "There's no painting yet, or nothing says where Thor can walk.")
+  const m = await find(site.db, me, slug), at = new Date(m.changed_at).toISOString(), version = `now-${m.rev}`, boxes = await boxesOf(site, m)
+  if (!m.files['map/map.json'] || !m.files['map/levels.png'] || !m.files['map/scene.png']) throw new No(404, 'not ready', "There's no painting yet, or nothing says where Thor can walk.", { boxes, version })
   const raw = await site.files.get(`maps/${m.id}/${m.files['map/map.json'][0]}`)
   if (!raw) throw new Error('a file is missing in the storage')
   const kept = asInTheGame(Object.fromEntries(Object.entries(m.files as Sheet).filter(([n]) => !OURS.test(n)))), info = listed(site, `maps/${m.id}`, kept)
-  return { slug: m.slug, version, publishedAt: at, map: shipped(JSON.parse(raw.toString('utf8')), m, m.spots, version, at), ...sorted(kept, (n) => (info[`map/${n}`] ?? info[n]).url) }
+  return { slug: m.slug, version, publishedAt: at, boxes, map: shipped(JSON.parse(raw.toString('utf8')), m, m.spots, version, at), ...sorted(kept, (n) => (info[`map/${n}`] ?? info[n]).url) }
 }
 
 const brief = (a: Spot) => ({ name: a.name, kind: a.kind, ...(a.to ? { to: a.to } : {}), ...(a.toAnchor ? { toAnchor: a.toAnchor } : {}), ...(a.label ? { label: a.label } : {}), ...(a.meta?.derived ? { derived: true } : {}) })

@@ -30,6 +30,8 @@ describe('the two sides of an island', () => {
     expect(nextOne(gray, 'build')?.page).toBe('game')
     expect(nextOne(gray.map((l) => ({ ...l, there: l.there || l.page === 'game' })), 'game')?.page).toBe('code')
     expect(nextOne(gray.map((l) => ({ ...l, there: l.page !== 'paint' })), 'code')?.page).toBe('paint')
+    // the game on somebody's computer only gets the gray island once it has a floor
+    expect(nextOne([{ page: 'paint' as const, there: false }, { page: 'finish' as const, there: false, before: 'code' as const }, { page: 'finish' as const, there: false }, { page: 'code' as const, there: false }], 'build')).toMatchObject({ page: 'finish', before: 'code' })
     // somebody else is at it, so there's nothing to do about it right now
     expect(nextOne([{ page: 'idea' as const, there: false, soon: true }, { page: 'build' as const, there: false }], 'idea')?.page).toBe('build')
   })

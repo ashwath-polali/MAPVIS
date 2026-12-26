@@ -30,7 +30,7 @@ export const sideOf = (page: PageName): Side => SIDES.find((s) => s.steps.some((
 export const stepOf = (page: PageName): Step => sideOf(page).steps.find((q) => q.pages.includes(page))!
 
 /** one line of the list of what an island needs, as far as the steps care */
-export type Line = { page: PageName; there: boolean; /** somebody else is at it, or python is. there's nothing to do about it right now */ soon?: boolean }
+export type Line = { page: PageName; there: boolean; /** somebody else is at it, or python is. there's nothing to do about it right now */ soon?: boolean; /** it comes right before the lines of this page, and not where its own page is */ before?: PageName }
 
 /** how far a step is. an island that's in the game is done everywhere */
 export function howFar(step: Step, lines: Line[], inGame = false): { how: How; done: number; all: number } {
@@ -46,5 +46,6 @@ const WAY: PageName[] = ['idea', 'build', 'game', 'code', 'paint', 'finish', 'sp
 export function nextOne<L extends Line>(lines: L[], page: PageName): L | undefined {
   const open = lines.filter((l) => !l.there && !l.soon)
   const first = (pages: PageName[]) => { for (const p of pages) { const l = open.find((o) => o.page === p); if (l) return l } }
-  return first([page]) ?? first(stepOf(page).pages) ?? first(WAY)
+  const at = (l: L) => (l.before ? WAY.indexOf(l.before) - 0.5 : WAY.indexOf(l.page))
+  return first([page]) ?? first(stepOf(page).pages) ?? open.sort((a, b) => at(a) - at(b))[0]
 }

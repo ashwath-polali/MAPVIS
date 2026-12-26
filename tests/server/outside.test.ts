@@ -195,9 +195,14 @@ describe('what the game reads', () => {
   })
 
   it('an unfinished map says so to play.py', async () => {
-    const p = await people(w, 'half'), { slug } = (await p.member.ask('POST', '/api/maps', { title: 'Half', group: p.group })).body.map
+    const p = await people(w, 'half'), { slug, id } = (await p.member.ask('POST', '/api/maps', { title: 'Half', group: p.group })).body.map
     const { go } = (await p.member.ask('POST', '/api/keys', { back: 'http://127.0.0.1:5555/', state: '' })).body
-    expect((await w.nobody().ask('GET', `/api/v1/maps/${slug}?now=1`, undefined, { authorization: `Bearer ${new URL(go).searchParams.get('key')}` })).body.error).toBe('not ready')
+    const now = () => w.nobody().ask('GET', `/api/v1/maps/${slug}?now=1`, undefined, { authorization: `Bearer ${new URL(go).searchParams.get('key')}` })
+    expect((await now()).body).toMatchObject({ error: 'not ready', boxes: {} })
+    // the game shows the boxes from the Scene, long before there's a painting or a floor
+    const things = [{ id: 'a', name: 'Machine', kind: 'box', x: 320, y: 80, w: 34, h: 44, color: '#2f918b' }, ...[1, 2, 3].map((n) => ({ id: `b${n}`, name: `target ${n}`, kind: 'box', x: 150 * n, y: 126, w: 64, h: 28, color: '#ea8a4b' })), { id: 'c', name: 'Go', kind: 'words', x: 320, y: 60, w: 40, h: 20 }]
+    expect((await p.member.ask('POST', `/api/maps/${id}/save`, { base: 1, files: { 'tool/stage.json': JSON.stringify({ things }) } })).status).toBe(200)
+    expect((await now()).body).toMatchObject({ error: 'not ready', boxes: { machine: [34, 44, '#2f918b'], target: [64, 28, '#ea8a4b'] } })
   })
 })
 
