@@ -18,13 +18,18 @@ describe('the two sides of an island', () => {
     expect(howFar(step('paint'), []).how).toBe('new')
     expect(howFar(step('paint'), [], true).how).toBe('done')
   })
-  it('what comes next is on this page first, then in this step, then on this side', () => {
+  it('what comes next is on this page first, then in this step, and then the first thing on the way into the game', () => {
     const all = [{ page: 'idea' as const, there: true }, { page: 'build' as const, there: false }, { page: 'spots' as const, there: false }, { page: 'game' as const, there: false }]
     expect(nextOne(all, 'spots')?.page).toBe('spots')
     expect(nextOne(all, 'finish')?.page).toBe('spots')
     expect(nextOne(all, 'idea')?.page).toBe('build')
-    expect(nextOne(all, 'code')?.page).toBe('game')
+    expect(nextOne(all, 'code')?.page).toBe('build')
     expect(nextOne(all.map((l) => ({ ...l, there: true })), 'idea')).toBeUndefined()
+    // nobody pays for a painting before the gray minigame is fun
+    const gray = [{ page: 'build' as const, there: true }, { page: 'paint' as const, there: false }, { page: 'game' as const, there: false }, { page: 'code' as const, there: false }]
+    expect(nextOne(gray, 'build')?.page).toBe('game')
+    expect(nextOne(gray.map((l) => ({ ...l, there: l.there || l.page === 'game' })), 'game')?.page).toBe('code')
+    expect(nextOne(gray.map((l) => ({ ...l, there: l.page !== 'paint' })), 'code')?.page).toBe('paint')
     // somebody else is at it, so there's nothing to do about it right now
     expect(nextOne([{ page: 'idea' as const, there: false, soon: true }, { page: 'build' as const, there: false }], 'idea')?.page).toBe('build')
   })

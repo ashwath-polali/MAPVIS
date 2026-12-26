@@ -39,9 +39,12 @@ export function howFar(step: Step, lines: Line[], inGame = false): { how: How; d
   return { how: own.length && done === own.length ? 'done' : done || own.some((l) => l.soon) ? 'doing' : 'new', done, all: own.length }
 }
 
-/** the one thing that comes next: something on the page that's open, or in its step, or on this side, and then on the other one */
+/** the way from an idea into the game. the minigame comes before the painting, because it has to be fun while it's gray, and a painting costs something */
+const WAY: PageName[] = ['idea', 'build', 'game', 'code', 'paint', 'finish', 'spots', 'ocean']
+
+/** the one thing that comes next: something on the page that's open, or in its step, and then the first thing on the way that's still open */
 export function nextOne<L extends Line>(lines: L[], page: PageName): L | undefined {
-  const open = lines.filter((l) => !l.there && !l.soon), side = sideOf(page), step = stepOf(page), order = [...side.steps, ...SIDES.filter((s) => s !== side).flatMap((s) => s.steps)].flatMap((s) => s.pages)
+  const open = lines.filter((l) => !l.there && !l.soon)
   const first = (pages: PageName[]) => { for (const p of pages) { const l = open.find((o) => o.page === p); if (l) return l } }
-  return first([page]) ?? first(step.pages) ?? first(order)
+  return first([page]) ?? first(stepOf(page).pages) ?? first(WAY)
 }
