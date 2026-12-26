@@ -67,6 +67,7 @@ class Camera {
   private tide?: HTMLImageElement
   private lies: Lies[] = []
   private place?: HTMLCanvasElement
+  private big?: ReturnType<typeof paper>
   /** this laptop can't fly, so it cuts from island to island */
   private slow = false
   private readonly shore = new Path2D(SHORE)
@@ -114,13 +115,16 @@ class Camera {
     show()
   }
 
+  /** the questions are next to the picture, so it's smaller than the window. in a review it's all of it */
+  private get size(): [w: number, h: number] { return [this.box.clientWidth || innerWidth, this.box.clientHeight || innerHeight] }
+
   /** a look fits every window. close up, a pixel of the painting is a whole number of pixels of the screen */
   private view({ x, y, zoom, at, room }: Look): View {
-    const dots = devicePixelRatio || 1, bar = parseFloat(getComputedStyle(this.box).getPropertyValue('--bar')) || 0
-    if (room) return { x, y, w: innerWidth / near(room, bar), fx: 0.5, fy: (innerHeight + bar) / 2 / innerHeight }
-    let z = zoom * Math.min(innerWidth / SEA.w, innerHeight / SEA.h)
+    const [W, H] = this.size, dots = devicePixelRatio || 1, bar = parseFloat(getComputedStyle(this.box).getPropertyValue('--bar')) || 0
+    if (room) return { x, y, w: W / near(room, bar, [W, H]), fx: 0.5, fy: (H + bar) / 2 / H }
+    let z = zoom * Math.min(W / SEA.w, H / SEA.h)
     if (z > 1.3) z = Math.round(z * dots) / dots
-    return { x, y, w: innerWidth / z, fx: at[0], fy: at[1] }
+    return { x, y, w: W / z, fx: at[0], fy: at[1] }
   }
 
   fly(look: Look) {
@@ -160,7 +164,7 @@ class Camera {
   }
 
   private draw(sharp = false): [number, number, number] {
-    const { ctx, now, tide } = this, W = innerWidth, H = innerHeight, dots = devicePixelRatio || 1, { canvas } = ctx
+    const { ctx, now, tide } = this, [W, H] = this.size, dots = devicePixelRatio || 1, { canvas } = ctx
     if (canvas.width !== Math.round(W * dots) || canvas.height !== Math.round(H * dots)) Object.assign(canvas, { width: Math.round(W * dots), height: Math.round(H * dots) })
     const v = now!, z = W / v.w, even = (n: number) => (sharp ? Math.round(n * dots) / dots : n)
     const ox = even(v.fx * W - v.x * z), oy = even(v.fy * H - v.y * z)
@@ -179,7 +183,7 @@ class Camera {
     for (const { isle, water } of all) ctx.drawImage(water, isle.x - HALF - PAD, isle.y - HALF - PAD)
     for (const { isle, pic, host } of all) {
       const x = isle.x - HALF, y = isle.y - HALF
-      if (pic) ctx.drawImage(pic, x, y)
+      if (pic) sharp && (z * dots) % 1 ? this.even(pic, x, y) : ctx.drawImage(pic, x, y)
       else this.line(z, isle.x, isle.y)
       if (!pic || !host) continue
       const [hx, hy] = isle.stands, w = host.width * HOST, h = host.height * HOST
@@ -192,9 +196,22 @@ class Camera {
     return [ox, oy, z]
   }
 
+  /** a painting whose pixels aren't whole ones on the screen gets big first and then small again, so they all look the same */
+  private even(pic: Lies['pic'], x: number, y: number) {
+    const [big, g] = this.big ??= paper(SIZE * 3, SIZE * 3), { ctx } = this
+    g.imageSmoothingEnabled = false
+    g.clearRect(0, 0, SIZE * 3, SIZE * 3)
+    g.drawImage(pic!, 0, 0, SIZE * 3, SIZE * 3)
+    ctx.save()
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(big, x, y, SIZE, SIZE)
+    ctx.restore()
+  }
+
   /** the dotted line round a place that's empty */
   private line(z: number, x = 0, y = 0) {
-    const { ctx } = this, thick = Math.max(4, Math.min(6, innerHeight / 150)) / z
+    const { ctx } = this, thick = Math.max(4, Math.min(6, this.size[1] / 150)) / z
     ctx.save()
     ctx.translate(x, y)
     ctx.lineCap = 'butt'
@@ -224,8 +241,10 @@ export function Voyage({ look, mine, children }: { look: Look; mine?: string; ch
     // without the pictures there's still a dark sea, and all the questions work
     const load = () => c.load().catch(() => addEventListener('online', load, { once: true }))
     void load()
-    addEventListener('resize', c.land)
-    return () => (removeEventListener('resize', c.land), removeEventListener('online', load), c.stop())
+    // the window can get another size, and so can the picture when the questions go away
+    const sized = new ResizeObserver(c.land)
+    sized.observe(box.current!)
+    return () => (sized.disconnect(), removeEventListener('online', load), c.stop())
   }, [])
   // before the browser paints, so the note of the last island never shows on the next one
   useLayoutEffect(() => camera?.fly(look), [camera, key])

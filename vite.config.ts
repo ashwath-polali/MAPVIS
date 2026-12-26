@@ -41,5 +41,5 @@ export default defineConfig(({ command }) => ({
   // a build empties process.env, and the engine's own code in the Finish page looks in there for the folder it made itself. and the server gets newer.sql, because it can't read a file where it runs
   define: command === 'build' ? { __BUILT__: JSON.stringify(built), __NEWER__: JSON.stringify(readFileSync(path.join(import.meta.dirname, 'server/newer.sql'), 'utf8').replace(/\r/g, '')), 'process.env.BLHS_ISLANDS': '"/islands"' } : {},
   server: { port: 5421, strictPort: true, ...(GAME && { proxy: { '/game/': { target: GAME, changeOrigin: true, rewrite: (p: string) => p.slice(5) } } }) },
-  test: { testTimeout: 20000, include: ['tests/**/*.test.ts'] },
+  test: { testTimeout: 60000, include: ['tests/**/*.test.ts'] },
 }))

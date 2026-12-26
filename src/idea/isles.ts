@@ -4,7 +4,7 @@ import type { Ask } from './idea.ts'
 // and every answer is what the game really does or what the school really says. somebody with a new island adds one here.
 // the hosts are real people and anybody can read this repo, so it says what they do there and never how they look
 
-/** where the camera looks: a spot on the ocean, how close it is in a window of 1873 by 912, and where in the window that spot lies.
+/** where the camera looks: a spot on the ocean, how close it is in a picture of 1873 by 912, and where in the picture that spot lies.
     room means that this much of the ocean has to fit under the bar, and then the other two don't count */
 export interface Look { x: number; y: number; zoom: number; at: [number, number]; room?: [w: number, h: number] }
 /** one answer, the spot of the painting to look at, and the spot the note points to. long answers get their second line by hand */
@@ -90,21 +90,22 @@ export const ISLES: Isle[] = [
 /** the example somebody sees first at every question, so all of them come by once */
 export const FIRST: Record<Which, string> = { big: 'band', game: 'track', true: 'cs-club', found: 'geography', host: 'spanish' }
 
-/** the right side of the window is for the picture, and the left one for the question */
-const SIDE: [number, number] = [0.69, 0.53]
+const MIDDLE: [number, number] = [0.5, 0.5]
 
 /** all six at once, with the empty place in the middle */
-export const FAR: Look = { x: -10, y: -10, zoom: 0.53, at: [0.69, 0.53] }
+export const FAR: Look = { x: -10, y: -10, zoom: 0.53, at: MIDDLE }
 /** close to the empty place, where the idea gets read back */
 export const PLACE: Look = { x: 0, y: -2, zoom: 1, at: [0.5, 0.5], room: [540, 296] }
-/** all of an island that's in the game already, left of what it says about it */
-export const OWN: Look = { x: 0, y: 0, zoom: 1.3, at: [0.6, 0.54] }
+/** all of an island that's in the game already */
+export const OWN: Look = { x: 0, y: 0, zoom: 1.3, at: MIDDLE }
 /** how many pixels of the screen one pixel of the ocean is, when all of a room fits under the bar */
-export const near = ([w, h]: [number, number], bar: number) => Math.min(innerWidth / w, (innerHeight - bar) / h)
+export const near = ([w, h]: [number, number], bar: number, [W, H] = [innerWidth, innerHeight]) => Math.min(W / w, (H - bar) / h)
 
 export const lookAt = (isle: Isle, which: Which): Look => {
-  const [x, y, zoom] = isle.shots[which].look
-  return { x: isle.x - SIZE / 2 + x, y: isle.y - SIZE / 2 + y, zoom, at: SIDE }
+  // the whole island with room for the note over it, so everybody sees that it's an island and which one. only a person is too small for that
+  if (which !== 'host') return { x: isle.x, y: isle.y - 30, zoom: 1, at: MIDDLE, room: [560, 620] }
+  const [x, y] = isle.shots[which].look
+  return { x: isle.x - SIZE / 2 + x, y: isle.y - SIZE / 2 + y, zoom: 2, at: MIDDLE }
 }
 export const tipOf = (isle: Isle, which: Which) => {
   const [x, y] = isle.shots[which].tip

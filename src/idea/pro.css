@@ -22,8 +22,9 @@
 .idea-side .button { position: static; width: 100%; height: 32px; padding: 0 10px; font: 16px/20px Deckhand; color: #f7ead0; background: none; border: 1px solid var(--hair); box-shadow: none; text-shadow: none; transform: none; }
 .idea-side .button:hover:not(:disabled) { background: var(--soft); }
 .idea-side .button.go { background: #f0bd5c; border-color: #f0bd5c; color: #2b1a0b; font: 16px/20px Harbor; }
-/* the ocean flies to the right half of a window, because the questions used to be left. so it starts further out here */
-.p-frame.idea-page .p-view > .idea { left: -38%; right: 0; }
+/* the frame is under the bar already */
+.p-frame.idea-page .voyage { --bar: 0px; }
+.idea .only-example { position: absolute; z-index: 3; left: 12px; top: 12px; margin: 0; padding: 5px 10px; font: 16px/20px Deckhand; background: var(--board); border: 1px solid var(--hair); color: #f7ead0; }
 .idea-form textarea.p-field { height: 52px; }
 .idea-form textarea.p-field[rows="3"] { height: 72px; }
 

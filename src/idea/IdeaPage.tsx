@@ -103,12 +103,13 @@ export function IdeaPage(page: IslandPage) {
         {where === 'all' && builds && !mine && <Pin x={231} y={62}><img className="pencil pixels" src="/look/pencil.webp" alt="" /></Pin>}
         {shot && <Pin key={`${isle.id} ${example}`} {...tipOf(isle, example)} className="says"><div><b className="n">{isle.name}</b><p>{shot.says}</p>{shot.by && <small>{shot.by}</small>}</div></Pin>}
       </Voyage>
-      {example && <button type="button" className="button another" onClick={another}>Another map</button>}
+      {shot && <p className="only-example">Only an example. This is how {isle.name} did it.</p>}
+      {example && <button type="button" className="button another" onClick={another}>Another example</button>}
     </div></div>
     <Panel right className="idea-side" title={mine ? 'The idea' : 'Your idea'}>
       {idea && where && <Read {...page} undos={builds && <Undos undo={!!steps.current.undo.length && (() => jump('undo'))} redo={!!steps.current.redo.length && (() => jump('redo'))} />} idea={idea} school={school} to={builds ? to : undefined} form={builds ? <Form idea={idea} put={put} school={school} look={setWhere} live={!!mine} /> : <Readback idea={idea} school={school} edit={undefined} />} />}
     </Panel>
-    <Line left={wrong ? <span className="p-alarm">{wrong}</span> : <span>{example ? 'Other maps did it like this' : ''}</span>} help={keys} />
+    <Line left={wrong ? <span className="p-alarm">{wrong}</span> : <span />} help={keys} />
     {keysBox}
     </Frame>
   )

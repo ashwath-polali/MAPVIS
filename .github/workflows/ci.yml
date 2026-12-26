@@ -30,8 +30,25 @@ jobs:
       - name: types
         run: npm run check
 
-      - name: tests
-        run: npm test
-
       - name: build
         run: npm run build
+
+  # three computers at once, because one alone gets so busy that the test program gives up on itself
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: tests, part ${{ matrix.part }} of 3
+        run: npx vitest run --shard=${{ matrix.part }}/3
