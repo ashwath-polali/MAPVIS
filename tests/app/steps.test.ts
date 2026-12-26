@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest'
+import { PAGES } from '../../src/app/island.ts'
+import { howFar, nextOne, SIDES, sideOf, stepOf } from '../../src/app/steps.ts'
+
+const step = (id: string) => SIDES.flatMap((s) => s.steps).find((s) => s.id === id)!
+
+describe('the two sides of an island', () => {
+  it('every page is in exactly one step, so no address leads nowhere', () => {
+    for (const [page] of PAGES) expect(SIDES.flatMap((s) => s.steps).filter((s) => s.pages.includes(page)), page).toHaveLength(1)
+    expect([sideOf('spots').name, stepOf('spots').id, stepOf('finish').id, sideOf('code').name]).toEqual(['Island', 'floor', 'floor', 'Minigame'])
+  })
+  it('a step is done, somebody is at it, or it is new', () => {
+    const line = (page: 'build' | 'spots' | 'finish', there: boolean, soon = false) => ({ page, there, soon })
+    expect(howFar(step('build'), [line('build', true), line('build', true)]).how).toBe('done')
+    expect(howFar(step('floor'), [line('finish', true), line('spots', false)])).toEqual({ how: 'doing', done: 1, all: 2 })
+    expect(howFar(step('build'), [line('build', false), line('finish', true)]).how).toBe('new')
+    expect(howFar(step('floor'), [line('finish', false, true)]).how).toBe('doing')
+    expect(howFar(step('paint'), []).how).toBe('new')
+    expect(howFar(step('paint'), [], true).how).toBe('done')
+  })
+  it('what comes next is on this page first, then in this step, then on this side', () => {
+    const all = [{ page: 'idea' as const, there: true }, { page: 'build' as const, there: false }, { page: 'spots' as const, there: false }, { page: 'game' as const, there: false }]
+    expect(nextOne(all, 'spots')?.page).toBe('spots')
+    expect(nextOne(all, 'finish')?.page).toBe('spots')
+    expect(nextOne(all, 'idea')?.page).toBe('build')
+    expect(nextOne(all, 'code')?.page).toBe('game')
+    expect(nextOne(all.map((l) => ({ ...l, there: true })), 'idea')).toBeUndefined()
+    // somebody else is at it, so there's nothing to do about it right now
+    expect(nextOne([{ page: 'idea' as const, there: false, soon: true }, { page: 'build' as const, there: false }], 'idea')?.page).toBe('build')
+  })
+})

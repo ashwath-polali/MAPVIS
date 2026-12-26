@@ -1,0 +1,18 @@
+/* somebody draws on one side of a thing. it lies over the page like a page of its own, and the bar on top stays */
+.pad-over { position: fixed; inset: 0; z-index: 15; }
+.pad-open .p-slot > * { visibility: hidden; }
+.pad .p-view { background: var(--deep); }
+.pad .p-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+.pad .p-view.grabs canvas { cursor: grab; }
+.pad .p-view.types canvas { cursor: text; }
+.pad-end { flex: 1; }
+.pad .p-head em { font-style: normal; color: #d6c9aa; margin-left: 8px; }
+.pad-peek { display: block; background: #1d4254; cursor: pointer; }
+.pad-sides { display: flex; gap: 4px; margin-top: 8px; }
+.pad-sides > * { flex: 1 1 0; }
+.pad-own { height: 42px; }
+.pad .pad-own > i { border-color: transparent; background: rgba(185, 138, 78, .1); cursor: default; }
+.pad-foot { display: grid; grid-template-columns: 1fr 1.6fr; gap: 6px; padding: 8px; border-top: 1px solid var(--hair); }
+.pad-foot > .p-btn { width: 100%; }
+.p-frame .draw-on { width: 100%; }
+.draw-on svg { width: 20px; height: 20px; }

@@ -1,0 +1,12 @@
+[
+  {"name": "net-1", "title": "One box, one key", "what": "A box goes down while you hold Space. It's the smallest game there is.", "lines": 24},
+  {"name": "aim-and-throw", "title": "Aim and throw", "what": "You hold Space, and when you let go something flies.", "lines": 83, "first": "SHOWS is how much of the throw you see before you let go. Try 1, and then 0.2."},
+  {"name": "find-it", "title": "Find it", "what": "Something is hidden, and you get hints.", "lines": 85, "first": "change ROWS and COLUMNS, and see how hard it gets with 28 boxes."},
+  {"name": "right-order", "title": "The right order", "what": "You remember what comes after what.", "lines": 85, "first": "PARTS says which key is what. Put an egg on there instead of the meat, or a fish."},
+  {"name": "win-a-race", "title": "Win a race", "what": "You race somebody who's always about as fast as you.", "lines": 87, "first": "HOT is how fast a chili makes him. Try 700."},
+  {"name": "serve-people", "title": "Serve people", "what": "People want something, and they don't wait forever.", "lines": 89, "first": "put your own things into LOST. docs/pictures.png shows every picture there is."},
+  {"name": "run-and-jump", "title": "Run and jump", "what": "You jump over whatever comes.", "lines": 90, "first": "change PIER, and find out how close together two barrels can be."},
+  {"name": "play-a-beat", "title": "Play a beat", "what": "You hit a key at the right moment of a song.", "lines": 90, "first": "write your own SONG, and try SPEED = 130."},
+  {"name": "carry-and-drive", "title": "Carry and drive", "what": "You pick things up and slide around with them.", "lines": 94, "first": "MOST is how many he can carry, and PIZZAS is how many lie on the ice. Try 8 and 10."},
+  {"name": "deep-net", "title": "The deep net", "what": "You let a net down and pull it up. It's all gray boxes.", "lines": 100, "first": "put your own animals into DEPTH, and change MANY."}
+]

@@ -1,0 +1,296 @@
+"""What the Finish page asks python for. Every step tells the page as soon as it's there, so nobody looks at a page that stands still."""
+import io
+import json
+import os
+import pickle
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+import breathe
+import fit
+import island
+from handed import Handed
+from paint import ISLANDS, Painting, where
+
+# the picture with all the numbers on it is for the engine. the page shows the same on the island itself
+island.check_picture = lambda *a: Image.new('RGB', (1, 1))
+
+
+def png(a, **more):
+    out = io.BytesIO()
+    Image.fromarray(a).save(out, 'PNG', **more)
+    return out.getvalue()
+
+
+def pictures():
+    """reads and writes pictures for the scripts that put the map together"""
+    def read(b):
+        a = np.array(Image.open(io.BytesIO(bytes(b))).convert('RGBA'))
+        return a.shape[1], a.shape[0], a.tobytes()
+
+    def write(w, h, data):
+        return png(np.frombuffer(bytes(data), np.uint8).reshape(h, w, 4))
+    return read, write
+
+
+class Steps(fit.Fit):
+    """the same fit. it shows what it has after every step, and gives away what it knows, so a page that was closed goes on where it was"""
+    ALL = ('standing', 'feet', 'ground', 'walkable', 'occluders')
+    tell, was = staticmethod(lambda *a: None), None
+
+    def __init__(self, drawing, *a, **k):
+        was, Steps.was = Steps.was, None
+        self.next = None
+        if was is None:
+            return super().__init__(drawing, *a, **k)
+        had = pickle.loads(was)
+        self.__dict__.update(had, d=drawing, fix=drawing.plan.get('fix', {}))
+        # somebody pulled the corners of the stairs in the meantime
+        if self.next == 'walkable' and had['fix'].get('stairs') != self.fix.get('stairs'):
+            self.next = 'ground'
+        if self.next != 'standing':
+            self.tell('painting', self.p.w, self.p.h, png(self.p.im))
+        for step in self.ALL[self.ALL.index(self.next):]:
+            getattr(self, step)()
+        self.moving = self.places()
+        fit.unglow(self.p, [(q['x'], q['y']) for q in self.moving if q['kind'] == 'lamp'])
+
+    def keep(self, step):
+        if self.next != step:
+            self.next = step
+            self.tell('kept', pickle.dumps({k: v for k, v in self.__dict__.items() if k != 'd'}, 5))
+
+    def standing(self):
+        self.tell('painting', self.p.w, self.p.h, png(self.p.im))
+        self.keep('standing')
+        super().standing()
+
+    def feet(self):
+        self.keep('feet')
+        super().feet()
+
+    def walkable(self):
+        self.keep('walkable')
+        super().walkable()
+        self.tell('floor', self.levels.tobytes(), json.dumps(fit.whole(self.spots)))
+
+    def steps(self):
+        """the corners of the stairs on the painting: top left, top right, bottom right and bottom left. somebody can pull them somewhere else"""
+        corners = lambda left, right: [[round(float(v), 1) for v in p] for p in (left[0], right[0], right[-1], left[-1])]
+        return {f['link']['b']['name']: corners(*f['sides']) for f in self.floors if f['link']}
+
+    def flat_bits(self, m, hand):
+        """what of a thing is really the ground, and nobody's legs may disappear behind it. somebody painted floor over it, so the painter left it out,
+        or it's a loose bit that runs on into the path without an end, like the edge of a path that has the fence's color"""
+        out, lab = np.zeros_like(m), self.p.lab
+        ids, many = ndimage.label(m, np.ones((3, 3)))
+        count = np.bincount(ids.ravel(), minlength=many + 1)[1:]
+        for i, n in enumerate(count):
+            one = ids == i + 1
+            floor = (self.levels[one] > 0).mean()
+            if (one & hand).sum() >= min(6, n):
+                gone = hand[one].mean() >= .8
+                if not gone and floor > .9:
+                    # he only paints what isn't green yet. then the rest of it has to look like the floor next to it
+                    near = ndimage.binary_dilation(one, iterations=6) & ~self.any & (self.levels > 0)
+                    gone = near.sum() > 11 and np.hypot(*(np.median(lab[one], 0) - np.median(lab[near], 0))[-2:]) < 9
+            else:
+                gone = n * 4 < count.max() and n > 5 and floor > .95 and self.runs_on(one) > .27
+            if gone:
+                out |= one
+        return out
+
+    def runs_on(self, one):
+        """how much of its edge isn't an edge, because the painting goes on in the same color"""
+        lab, all_, same = self.p.lab, 0, 0
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            ys, xs = np.nonzero(np.roll(one, (dy, dx), (0, 1)) & ~one)
+            all_ += len(ys)
+            same += int((np.linalg.norm(lab[ys, xs] - lab[ys - dy, xs - dx], axis=1) < 3).sum())
+        return same / max(1, all_)
+
+    def occluders(self):
+        hand = np.zeros(self.levels.shape, bool)
+        for s in self.fix.get('walk', []):
+            hand |= fit.shape(s, self.size)
+        whole = [t['m'] for t in self.things]
+        self.any = np.any(whole, 0) if whole else hand
+        for t in self.things:
+            t['m'] = t['m'] & ~self.flat_bits(t['m'], hand)
+        super().occluders()
+        for t, m in zip(self.things, whole):
+            t['m'] = m
+        self.tell('hides', self.plane.tobytes(), json.dumps([int(v) for v in self.rows]))
+
+
+class Isle(island.Isle):
+    """the folder of the engine, with a drawing that came from the page"""
+
+    def draw(self):
+        return self.d
+
+
+class Work:
+    """one open island"""
+
+    def __init__(self, plan, tell):
+        self.name, Steps.tell = plan['id'], staticmethod(tell)
+        self.at, self.f = os.path.join(ISLANDS, self.name), None
+        os.makedirs(self.at, exist_ok=True)
+        self.plan(plan)
+
+    def plan(self, plan):
+        for name, what in (('plan.json', plan), ('life.json', plan.get('life', {}))):
+            with open(os.path.join(self.at, name), 'w', encoding='utf8') as f:
+                json.dump(what, f)
+        self.isle = Isle(self.name)
+
+    def put(self, name, data):
+        at = os.path.join(self.at, name)
+        os.makedirs(os.path.dirname(at), exist_ok=True)
+        with open(at, 'wb') as f:
+            f.write(bytes(data))
+
+    def fit(self, size, middle, got, floor, was=None):
+        """lays the drawing over the painting. was is what it knew the last time"""
+        self.isle.d = Handed(self.isle.plan, size, middle, got, floor).draw()
+        made = []
+        island.Fit = lambda *a, **k: made.append(Steps(*a, **k)) or made[-1]
+        Steps.was = was and was.to_py()
+        try:
+            island.fit(self.isle)
+        except Exception as e:
+            if not was:
+                raise
+            print(f'starts over, because what was kept is no good: {type(e).__name__}: {e}')
+            made.clear()
+            island.fit(self.isle)
+        self.f = made[-1]
+        self.moving = list(self.f.moving)
+        return self.said()
+
+    def said(self):
+        f = self.f
+        return json.dumps({'say': f.say, 'note': list(dict.fromkeys(f.note)), 'narrow': f.narrow, 'stairs': f.steps()})
+
+    def again(self, plan):
+        """somebody moved the floor with the brush, or a spot. the painting is the same, so only the floor and what hides him are made again"""
+        self.plan(plan)
+        f = self.f
+        self.isle.d = f.d
+        stairs = f.fix.get('stairs')
+        f.d.plan, f.fix = {**f.d.plan, 'fix': plan.get('fix', {}), 'spots': plan.get('spots', {})}, plan.get('fix', {})
+        f.say = [s for s in f.say if s.startswith('the painting is only') or s.startswith('the floors are joined')]
+        if f.fix.get('stairs') != stairs:
+            f.ground()
+        f.walkable()
+        f.occluders()
+        drop = set(f.fix.get('drop', []))
+        f.moving = [q for q in self.moving if q['name'] not in drop]
+        island.Fit = lambda *a, **k: f
+        island.fit(self.isle)
+        return self.said()
+
+    def breathe(self):
+        """what moves and glows, and which of it belongs to which place. a place that can't be made is left out, and everything else moves anyway"""
+        without = []
+        while True:
+            isle = Marked(self.name, self.at, without)
+            try:
+                isle.all()
+                break
+            except Exception as e:
+                if not isle.now or isle.now in without or len(without) > 11:
+                    raise
+                print(f'{isle.now} stands still, because {type(e).__name__}: {e}')
+                without.append(isle.now)
+        isle.write()
+        return isle.names()
+
+    def one(self, place):
+        """only one place, for right away"""
+        isle = Alone(self.name, self.at, json.loads(place))
+        try:
+            isle.all()
+        except Exception as e:
+            print(f'{isle.now} stands still, because {type(e).__name__}: {e}')
+            return b'', b'', 0
+        folder = isle.p.out
+        isle.p.out = '/one'
+        isle.write()
+        isle.p.out = folder
+        with open('/one/alive.json', 'rb') as f, open('/one/alive.webp', 'rb') as g:
+            return f.read(), g.read(), len(isle.marks)
+
+
+class Seen(list):
+    """a list of places. it writes down what every one of them brought, while the engine goes through it"""
+
+    def __init__(self, of, isle, name=lambda q: q.get('name')):
+        super().__init__(of)
+        self.isle, self.name = isle, name
+
+    def __iter__(self):
+        mv, by, before = self.isle.mv, self.isle.by, self.isle.now
+        lists = ('sways', 'flows', 'lights', 'vents', 'fountains')
+        for q in super().__iter__():
+            had = [len(getattr(mv, k)) for k in lists]
+            self.isle.now = self.name(q)
+            yield q
+            for k, n in zip(lists, had):
+                if len(getattr(mv, k)) > n:
+                    by.setdefault(self.name(q), {}).setdefault(k, []).extend(range(n, len(getattr(mv, k))))
+        self.isle.now = before
+
+
+class Marked(breathe.Island):
+    """an island that knows afterwards which light and which water came from where"""
+
+    def __init__(self, name, folder, without=()):
+        super().__init__(name, folder)
+        self.by, self.now = {}, None
+        self.places = Seen([q for q in self.places if q.get('name') not in without], self)
+
+    def all(self):
+        self.claim()
+        self.mv.moving = Seen(self.mv.moving, self, lambda t: t['q'].get('name'))
+        self.sway()
+        self.pour()
+        self.shine()
+        self.smoke()
+        self.extras()
+
+    def names(self):
+        """every place with the box it can be tapped on"""
+        boxes = {}
+        for name, kind, box in self.marks:
+            a = boxes.setdefault(name, {'name': name, 'kind': kind, 'box': box})
+            a['box'] = [min(a['box'][0], box[0]), min(a['box'][1], box[1]), max(a['box'][2], box[2]), max(a['box'][3], box[3])]
+        kinds = {q.get('name'): q['kind'] for q in self.places}
+        return json.dumps([{**v, 'kind': kinds.get(k, v['kind']), **self.by.get(k, {})} for k, v in boxes.items()])
+
+
+class Alone(Marked):
+    """the painting is read only once, and nothing lives on it but this one place"""
+    painting = None
+
+    def __init__(self, name, folder, place):
+        if Alone.painting is None or Alone.painting[0] != name:
+            Alone.painting = name, Painting(name)
+        self.p = p = Alone.painting[1]
+        self.at, self.fix, self.by, self.now = folder, {}, {}, None
+        self.mv = breathe.Mover(p)
+        self.water, self.light = breathe.Water(self.mv), breathe.Lights(self.mv)
+        self.places, self.marks, self.snows = Seen([place], self), [], None
+
+    def spread(self, *a):
+        return []
+
+    def animals(self):
+        return {}
+
+
+def folder(name):
+    return where.map_folder(name)

@@ -1,0 +1,50 @@
+ISLAND
+A theater's island with a square of pale grey concrete slabs. The theater fills its whole back: on the left a tall glass lobby that glows warm yellow, under a thin pale roof that leans one way, next to it a long red brick wall with small lamps, and behind that a huge dark grey box of ribbed metal without windows. One giant dragon of green papier mache with yellow cardboard spikes hangs over the dark box, with its big round eyes looking down at the square and its tail on the right. On the lawn on the right lies one boulder as big as a truck, painted teal, with black waves around its bottom. A dark teal carpet goes from the steps to the glass. On the left stand a flat castle front of grey cardboard, one tree with red and yellow leaves, and three black frames with a plain yellow, green and pink poster. A silver flagpole, a string of lamps, a stone landing with an empty notice board, a wooden dock, dark firs.
+
+GAME
+The inside of a dark theater, seen from a small control booth high up at the back, straight from the front and perfectly flat, like in a game. There is no sun in here, only lamps.
+
+At the very top is a black ceiling with a row of wide light brown wood panels, and under them a long pipe with ten small black stage lamps.
+
+In the upper half is the stage. Its opening is very wide and low, with a thin pale frame. At its back hangs one huge cloth painted with a golden evening sky, a few flat clouds and low purple hills. Its floor is dark brown boards, even and empty, without dark shadows. At both ends hangs a dark blue green velvet curtain, pushed together into narrow folds. The front edge of the stage is one straight strip of shiny brown wood.
+
+On both sides of the stage is a narrow pale wall in the warm light of one small lamp, and next to it dark grey panels with three tall gaps full of bright blue light.
+
+Below the stage is one straight row of dark grey empty seats, seen from behind, in shadow.
+
+The bottom third is a long desk of dark blue grey metal, straight across from edge to edge. Along its top runs one wide black empty slot between two metal rails, with small round blue green lights on the upper rail. On its front are four big plain square metal plates with a brass screw in every corner, and they are empty.
+
+THINGS
+dragon_head: a big green dragon's head made of papier mache with yellow eyes, two horns and an open mouth with white cardboard teeth, seen from the side and looking to the left
+dragon_roar: the same green dragon's head made of papier mache with its mouth wide open, seen from the side and looking to the left
+dragon_body: a round hump of green cloth with yellow cardboard spikes on top and two red sneakers sticking out at the bottom, seen from the side
+dragon_tail: a green cloth dragon tail with yellow cardboard spikes, thick on the left and thin and curled up on the right, with one red sneaker sticking out at the bottom left
+castle_wall: a square piece of flat cardboard painted like a grey stone castle wall, filling the whole square, seen straight from the front
+castle_tower: the top of a castle tower made of flat grey cardboard with three square teeth and one small dark window, seen straight from the front
+tree_trunk: a flat cardboard cutout of a thick straight brown tree trunk, from the very top to the very bottom, seen straight from the front
+paper_helmet: a knight's helmet made of grey cardboard and silver tape with a red paper feather on top, open at the front
+paper_crown: a gold paper crown with five points and three red paper jewels
+cardboard_sword: a cardboard sword with a silver blade and a brown handle, standing straight up on its handle
+storm_cloud: a flat cardboard cutout of a dark purple storm cloud with one big yellow paper lightning bolt under it, hanging on two short strings
+paper_moon: a thin crescent moon made of shiny silver paper, hanging on a short white string
+paper_fire: one big flame made of orange and yellow paper strips, lying on its side, with its tips pointing to the left
+switch_lights: a grey metal box with one big yellow lever on its front and a glowing yellow light bulb on top
+switch_ropes: a short wooden rail with two thick brown ropes tied around it and a big orange wooden handle
+switch_thunder: a thin shiny sheet of metal hanging in a small black frame, with a big purple handle at its bottom
+switch_curtain: a small black winch with a round blue green wheel and a rope wound around it
+paper_sun: a big yellow paper sun with pointed rays on a thin wooden stick
+tree_top: a flat cardboard cutout of a big round dark green tree top, seen straight from the front
+phone: a small black phone standing upright with a very bright white light shining out of its top corner
+card_lights: a square cream paper card with one big yellow light bulb drawn in the middle of it
+card_ropes: a square cream paper card with a small grey castle tower hanging on two brown ropes drawn on it
+card_thunder: a square cream paper card with a dark purple cloud and a big yellow lightning bolt drawn on it
+card_curtain: a square cream paper card with an open dark blue green stage curtain drawn on it
+
+HOST
+A tall sailor with long green hair and a purple hat with a feather. He wears a yellow rain coat over a striped shirt, a wide leather belt, green pants and black rubber boots. He has a big friendly smile. While waiting, he winds a thick rope around his arm, looks up at the sky and hangs the rope back over his shoulder.
+
+COVER
+The wooden floor of a stage seen straight from above and very close, dark brown boards with crosses of yellow and pink tape on them, and all over it lie a gold paper crown, a cardboard sword, a yellow paper sun on a stick, a coil of thick brown rope, a fat roll of silver tape, green cardboard scales, and one corner of a dark blue green velvet curtain.
+
+TROPHY
+a small green papier mache dragon's head with yellow horns and a gold paper crown on it

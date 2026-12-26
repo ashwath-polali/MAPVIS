@@ -2,12 +2,16 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- a phone shows the whole page small, because half of these pages is a drawing board that needs the room -->
+    <meta name="viewport" content="width=1100" />
     <title>MAPVIS</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2314161a'/%3E%3Crect x='3' y='3' width='10' height='10' rx='1' fill='%237fb3a3'/%3E%3C/svg%3E"
-    />
+    <meta name="description" content="Draw your own island and put it in a game." />
+    <meta property="og:title" content="MAPVIS" />
+    <meta property="og:description" content="Draw your own island and put it in a game." />
+    <meta name="theme-color" content="#0b1a22" />
+    <link rel="icon" type="image/png" href="/icons/lighthouse.png" />
+    <!-- with slow internet this is there long before the rest, so nobody looks at a white page -->
+    <style>html { background: #0b1a22 } #root:empty { position: fixed; inset: 0; background: #17323f url(/look/sea.webp) center / cover }</style>
   </head>
   <body>
     <div id="root"></div>

@@ -1,0 +1,23 @@
+/* three numbers on the real things of a page, and one line that belongs to the open one */
+.tour { position: fixed; inset: 0; z-index: 40; pointer-events: none; font: 16px/20px Deckhand, monospace; }
+.tour > * { pointer-events: auto; }
+.tour-dot { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; padding: 0; display: grid; place-items: center; border: 2px solid #2b1a0b; border-radius: 50%; background: #f7ead0; color: #2b1a0b; font: 16px/20px Harbor; cursor: pointer; }
+.tour-dot.on { background: #f0bd5c; box-shadow: 0 0 0 5px rgba(240, 189, 92, .35); }
+.tour-say { position: absolute; width: 320px; padding: 12px 14px 10px; background: #f7ead0; color: #2b1a0b; box-shadow: 0 6px 22px rgba(0, 0, 0, .45); }
+.tour-say.up { transform: translateY(-100%); }
+.tour-say p { margin: 0 0 10px; }
+.tour-say div { display: flex; align-items: center; gap: 8px; }
+.tour-say span { flex: 1; color: #7a6242; }
+.tour-say button { height: 30px; padding: 0 10px; border: 0; background: none; color: #2b1a0b; font: inherit; cursor: pointer; }
+.tour-say button:hover { background: #e8d5ae; }
+.tour-say button.go { padding: 0 16px; background: #f0bd5c; font: 16px/20px Harbor; }
+.tour-say button.go:hover { background: #fbd486; }
+.tour button:focus-visible { outline: 2px solid #2b1a0b; outline-offset: 1px; }
+/* the six steps of a first map wait until somebody has read these */
+.touring :is(.first, .first-ring) { visibility: hidden; }
+/* what somebody does on this page, on top of it */
+:root.in-island { --bar: 112px; }
+.p-does { flex: none; height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 8px 0 14px; border-top: 1px solid var(--hair); background: var(--board); color: #d6c9aa; }
+.p-does > span { overflow: hidden; text-overflow: ellipsis; }
+.p-bar .p-does > button { flex: none; width: 24px; height: 22px; border: 1px solid var(--hair); color: #f7ead0; font: 16px/18px Harbor; }
+.p-does > button:hover { background: var(--soft); border-color: rgba(185, 138, 78, .7); }

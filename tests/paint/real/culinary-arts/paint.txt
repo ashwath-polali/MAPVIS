@@ -1,0 +1,57 @@
+ISLAND
+A cook's island with a yard of big cream tiles, and here and there five brown red ones lie in a plus sign. At the back on the right a copper pot as big as a house, full of steaming tomato soup, hangs from a thick wooden arm over a fire. On the left stands a long kitchen with dark red brick at the bottom, cream walls above, a grey roof that leans one way and a smoking brick chimney. Its long wall has a huge grey green mural of a stretched out panther, and left of it a wide food window glows under an orange awning. Two tall stacks of grey green chairs and white freezer bags stand at its left end. A wooden table and a white one with two gas burners stand under a string of lamps. Below the grey green railings are garden beds with tomatoes, squash, lettuce and pumpkins. Black steel steps go down to a stone landing with an empty notice board, a crate of fish on ice and a wooden dock. Dark firs stand all around.
+
+GAME
+A kitchen with one very wide food window, seen straight from the front and a little from above, in warm evening light.
+
+At the top a big smooth hood of stainless steel goes from the left edge to the right edge in one piece, with a thick rim at the bottom and small warm lamps under it.
+
+Under the hood is the open window, just as wide, and behind it a big empty dining hall with cream walls. On the left black steel stairs with a grey green railing go up, and an empty black menu board hangs next to them. In the middle is one long grey green mural of a stretched out panther made of thick blocks, its head on the right with one eye and pointed teeth. Right of it glass doors with white frames show dark firs in front of an orange sky, and the sun shines through them across the floor. On the right is an old brown orange wooden stage with a black curtain. The floor is big cream tiles, and two times five brown red ones lie in it like a plus sign.
+
+Below the window a long sill of honey colored wood goes from the left edge to the right edge, smooth and empty. In front of it is the kitchen floor, an empty strip of plain cream tiles.
+
+At the bottom a long worktop of grey steel goes from the left edge to the right edge, with nothing on it.
+
+THINGS
+cutting_board: a thick wooden cutting board with a big kitchen knife lying on it
+frying_pan: an empty black iron frying pan on a small round gas burner with blue flames
+soup_pot: a tall steel soup pot with two handles, open at the top, on a small round gas burner
+griddle: a wide flat black griddle plate on a small round gas burner
+toaster: a shiny steel toaster with two slots and a black lever
+roasting_pot: a wide low dark blue iron pot with two handles, open at the top, on a small round gas burner
+mixing_bowl: a big white mixing bowl with a wooden spoon standing in it
+baking_dish: an empty deep white baking dish with two handles on a small round gas burner
+mess: a black iron pan full of brown burned crumbs with a crumpled yellow cloth over its edge
+ceviche: a small glass bowl of white fish cubes with red onion rings, green herbs and a slice of lime
+grilled_cheese: a golden brown toasted sandwich cut in half with melted orange cheese running out
+tomato_soup: a white bowl of red tomato soup with a green leaf on top
+pancake: three golden brown pancakes on top of each other with a piece of butter, on a white plate
+fried_egg: a fried egg with a crispy brown edge and a round yellow yolk, on a white plate
+toast: a golden brown slice of toast
+sablefish: a shiny orange brown fish fillet with thin green apple strips and orange carrot sticks next to it, on a white plate
+ribs: three dark brown shiny beef ribs with the bones sticking out, on a white plate
+cheesecake: a slice of pale orange cheesecake with a round slice of orange on top, on a white plate
+rice_fish: a brown paper box full of black rice with a golden piece of fish on top
+lasagna: a square piece of lasagna with red sauce and melted yellow cheese, on a white plate
+pot_roast: two thick slices of dark brown beef with a baked potato and brown sauce, on a white plate
+raw_ceviche: a thick wooden cutting board with pink cubes of raw fish and half a green lime on it
+raw_grilled_cheese: a black iron frying pan on a small round gas burner with a white bread sandwich in it, orange cheese sticking out
+raw_tomato_soup: a tall steel soup pot with two handles on a small round gas burner, full of red soup with bubbles and steam
+raw_pancake: a wide flat black griddle plate on a small round gas burner with three round pale yellow pancakes on it
+raw_fried_egg: a black iron frying pan on a small round gas burner with two raw eggs in it, clear whites and yellow yolks
+raw_toast: a shiny steel toaster with two white slices of bread sticking out of its slots
+raw_sablefish: a black iron frying pan on a small round gas burner with a raw white fish fillet in it
+raw_ribs: a wide low dark blue iron pot with two handles on a small round gas burner, raw red beef ribs sticking out of it
+raw_cheesecake: a big white mixing bowl full of pale orange cream with a wooden spoon standing in it
+raw_rice_fish: a black iron frying pan on a small round gas burner full of black rice with a raw white piece of fish on top
+raw_lasagna: a deep white baking dish with two handles on a small round gas burner, with yellow pasta sheets and red sauce in it
+raw_pot_roast: a wide low dark blue iron pot with two handles on a small round gas burner with a round piece of raw red beef in it
+
+HOST
+A tall sailor with long green hair and a purple hat with a feather. He wears a yellow rain coat over a striped shirt, a wide leather belt, green pants and black rubber boots. He has a big friendly smile. While waiting, he winds a thick rope around his arm, looks up at the sky and hangs the rope back over his shoulder.
+
+COVER
+The inside of a giant copper pot seen from straight above and from very close, filled to the shiny rim with red orange tomato soup that bubbles, with big pieces of carrot, onion rings and green herbs swimming in it and a wooden ladle leaning on one side.
+
+TROPHY
+a small shiny copper pot with a silver fish looking out of it

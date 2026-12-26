@@ -1,0 +1,34 @@
+ISLAND
+A cook's island with a yard of plain cream tile in the middle. At the back on the right a copper pot as big as a house hangs on chains from three thick wooden beams over a fire, and steam rises out of it. At the back on the left stands a stone kitchen with a rust red roof, a wide lit door and a tall chimney that smokes. A long wooden table with two benches stands on the left of the yard, herbs grow in beds along the edge, and wide steps go down to a small stone landing with one wooden dock on the right.
+
+GAME
+A big old kitchen in a stone house, seen straight from the front like the stage of a game.
+
+At the top a long iron rail goes from the left wall to the right wall, with copper pots, pans and bunches of dried herbs hanging from it. The back wall is pale stone. In the middle of it is a wide black stove with two empty burners and a glowing fire behind its little doors, under a big copper hood. On the left is a tall window with small panes, and the evening light falls in through it. On the right a wide arch opens to a small dining room with four empty round tables and candles on them.
+
+In front a long counter of honey colored wood goes straight across from the left edge to the right edge, and its top is smooth and empty. Below it is a floor of big plain cream tiles.
+
+THINGS
+pan: a heavy copper frying pan with a long black handle, seen a little from above
+pan_hot: the same copper frying pan with orange flames jumping up out of it
+pot: a small steel soup pot with two handles and a lid
+bowl: a white bowl full of orange tomato soup with a green leaf on top
+steak: a raw red steak with a white rim of fat
+steak_done: the same steak fried dark brown with stripes from the grill
+salad: a wooden bowl full of green salad with red tomatoes
+onion: a yellow onion with dry golden skin
+knife: a big kitchen knife with a black handle
+board: a thick wooden cutting board
+plate: an empty white plate with a thin blue rim
+ticket: a small white paper ticket hanging from a wooden clothespin
+bell: a round brass bell for the counter
+fire_extinguisher: a small red fire extinguisher with a black hose
+
+HOST
+A young woman with a round friendly face and dark brown hair in a bun, in a white cook's jacket with two rows of buttons, a rust red apron, dark trousers and black shoes. While waiting, she takes a wooden spoon out of her apron, tastes something from it, thinks for a moment and nods.
+
+COVER
+The top of a big wooden kitchen table seen from straight above, covered with a thin layer of white flour, with a rolling pin, round pieces of dough, basil leaves, tomatoes, garlic and wooden spoons lying all over it.
+
+TROPHY
+a small shiny copper pot with a wooden spoon leaning in it

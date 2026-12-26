@@ -1,0 +1,194 @@
+/* the editor for the minigame. the frame is ui/pro.css, and in here is only what no other page has */
+.gp-view { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) clamp(168px, 25vh, 280px); background: #0b1a22; }
+.gp-screen { position: relative; min-height: 0; }
+.gp-screen > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+.gp-in { flex: 1; text-align: left; }
+.p-frame .gp-plus { opacity: 1; flex: none; width: 32px; margin: 0 -8px 0 auto; height: 100%; }
+.gp-plus svg { width: 18px; height: 18px; }
+.gp .p-head > span:first-child { flex: 1; }
+.gp-dye { width: 16px; height: 16px; border: 1px solid #0b1a22; }
+.gp-floor { width: 18px; height: 10px; border: 1.5px dashed #8fdcc6; }
+.gp-wall { width: 18px; height: 12px; border: 1px solid #f7a58c; background: repeating-linear-gradient(135deg, #f7a58c 0 2px, #6d3a30 2px 5px); }
+.gp-line { height: 1px; margin: 4px 0; border: 0; background: var(--hair); }
+.gp-end { display: block; height: 2px; background: #8fdcc6; }
+.gp-set { border: 0; margin: 0; padding: 0; min-width: 0; }
+.gp-who { display: flex; align-items: center; gap: 10px; }
+.gp-set canvas { flex: none; }
+.p-frame .gp-look { width: 100%; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 8px; background: var(--deep); border: 1px solid transparent; text-align: left; }
+.gp-look:hover { border-color: rgba(185, 138, 78, .7); }
+.gp-look > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-choice { display: flex; flex-wrap: wrap; gap: 2px; }
+.p-frame .gp-choice > button { flex: 1 1 auto; height: 28px; padding: 0 8px; background: var(--deep); color: #d6c9aa; border: 1px solid transparent; white-space: nowrap; }
+.gp-choice > button:hover:not(:disabled) { color: #f7ead0; border-color: var(--hair); }
+.p-frame .gp-choice > button.on { background: var(--picked); color: #f7ead0; border-color: #8fdcc6; }
+.gp .p-three > .p-btn, .gp .p-two > .p-btn { padding: 0 4px; height: 28px; }
+
+/* a scene for every school year */
+.gp-years { display: flex; align-self: stretch; margin-left: -6px; }
+.p-frame .gp-years > button { display: flex; align-items: center; gap: 8px; padding: 0 16px; color: #d6c9aa; border-right: 1px solid var(--hair); }
+.gp-years b { font-weight: normal; }
+.p-frame .gp-years b { font: 16px/20px Deckhand; }
+.gp-years span { color: #97a5a4; }
+.gp-years > button:hover { background: var(--soft); color: #f7ead0; }
+.gp-years > button.on { color: #f7ead0; background: var(--deep); box-shadow: inset 0 -2px 0 #8fdcc6; }
+.gp-years > button.on span { color: #d6c9aa; }
+.p-frame .gp-like { max-width: 420px; }
+.gp-like > img { width: 320px; height: auto; border: 1px solid var(--hair); }
+
+/* the names for the code */
+.gp-names { flex: 1; min-height: 0; overflow: hidden auto; padding: 4px 0; user-select: text; }
+.gp-named { min-height: 32px; display: flex; align-items: center; gap: 10px; padding: 2px 8px 2px 14px; cursor: pointer; }
+.gp-named:hover { background: var(--soft); }
+.gp-named.on { background: var(--picked); box-shadow: inset 2px 0 0 #8fdcc6; }
+.gp-named > canvas { flex: none; }
+.gp-named > b { flex: none; width: 130px; font: 16px/20px Deckhand; color: #f7ead0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-named > code { flex: 1; min-width: 0; font: 16px/20px Deckhand, monospace; color: #d6c9aa; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.p-frame .gp-named > .p-btn { height: 26px; min-width: 64px; }
+.p-frame .gp-at { flex: none; color: #97a5a4; padding: 2px 6px; }
+.gp-at:hover { color: #f7ead0; text-decoration: underline; text-underline-offset: 3px; }
+.gp-apart { margin: 0; min-height: 34px; display: flex; align-items: center; gap: 8px; padding: 3px 8px 3px 14px; color: #f7a58c; }
+.gp-apart > span { flex: 1; min-width: 0; }
+.p-frame .gp-apart > .p-btn { height: 26px; color: #f7ead0; }
+.gp-none { margin: 0; padding: 10px 14px; color: #97a5a4; }
+.gp-codehead em { font-style: normal; margin-left: 8px; color: #97a5a4; }
+.gp-codehead em.wrong { color: #f7a58c; }
+
+/* the python */
+.gp-code { min-height: 0; display: flex; flex-direction: column; background: #0f1f28; border-top: 1px solid var(--hair); }
+.gp-codehead { height: 34px; background: var(--board); align-items: center; padding-right: 6px; gap: 0; }
+.gp-codehead > button:not(.p-btn) { flex: none; height: 100%; padding: 0 14px; }
+.gp-codehead > .gp-where { flex: 1; justify-content: flex-start; padding-left: 12px; }
+.p-frame .gp-codehead > .p-btn { height: 26px; flex: none; margin-left: 6px; color: #f7ead0; }
+.gp-code > pre { flex: 1; min-height: 0; margin: 0; padding: 6px 0; overflow: auto; font: 16px/20px Deckhand, monospace; color: #f7ead0; user-select: text; tab-size: 4; }
+.gp-code > pre > div { padding: 0 14px; white-space: pre; width: max-content; min-width: 100%; }
+.gp-code > pre > .of { cursor: pointer; }
+.gp-code > pre > .of:hover { background: var(--soft); }
+.gp-code > pre > .lit { background: var(--picked); box-shadow: inset 2px 0 0 #8fdcc6; }
+.gp-code i { font-style: normal; }
+.gp-code .str { color: #f0bd5c; }
+.gp-code .num { color: #8fdcc6; }
+.gp-code .key { color: #f7a58c; }
+.gp-code .fun { color: #9fc8ee; }
+.gp-code .own { color: #d6c9aa; }
+.gp-code .rem { color: #93a5ad; }
+
+/* what the plus brings, and everybody who can be in it */
+.p-frame.gp-pop { display: grid; gap: 6px; }
+.gp-shade { position: fixed; inset: 0; z-index: 44; }
+.gp-thor, .gp-butt { flex: none; width: 26px; height: 26px; }
+.gp-thor { background: url(/thor.png) -11px -91px / calc(1008px * .55) auto; }
+.gp-butt { height: 14px; margin: 6px 0; background: #f0bd5c; }
+.gp-basics { display: flex; gap: 2px; }
+.p-frame .gp-basics > button { flex: 1 1 0; height: 52px; display: grid; justify-items: center; align-content: center; gap: 2px; padding: 0; font-size: 15px; color: #d6c9aa; border: 1px solid transparent; }
+.gp-basics > button:hover { background: var(--soft); border-color: rgba(185, 138, 78, .7); color: #f7ead0; }
+.gp-basics img { width: 26px; height: 26px; object-fit: contain; }
+.gp-all { max-height: min(340px, 52vh); overflow: hidden auto; }
+.gp-all, .gp-group-of { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; align-content: start; }
+.gp-group-of { grid-column: 1 / -1; }
+.gp-group-of > h5 { grid-column: 1 / -1; margin: 6px 0 2px; font: inherit; font-size: 15px; color: #d6c9aa; }
+.gp-group-of:first-child > h5 { margin-top: 0; }
+.gp-new { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 4px; }
+.p-frame .gp-new > button { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--picked); color: #f7ead0; border: 1px solid #8fdcc6; min-width: 0; }
+.p-frame .gp-new > button + button { background: var(--deep); border-color: transparent; }
+.gp-new > button:hover { border-color: #f0bd5c; }
+.gp-new img { width: 24px; height: 24px; object-fit: contain; flex: none; }
+.gp-new i { flex: none; width: 20px; height: 18px; background: #2f918b; }
+.gp-new span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-all.who .gp-group-of { grid-template-columns: repeat(6, 1fr); }
+.p-frame .gp-all > button, .p-frame .gp-group-of > button { height: 44px; padding: 0; display: grid; place-items: center; overflow: hidden; border: 1px solid transparent; }
+.p-frame .gp-all.who .gp-group-of > button { height: 78px; }
+.gp-all > button:hover, .gp-group-of > button:hover { background: var(--soft); border-color: rgba(185, 138, 78, .7); }
+.gp-all .cast { display: block; image-rendering: pixelated; }
+.gp-all .piece > img, .gp-all img.cast { max-width: 40px; max-height: 40px; object-fit: contain; }
+.gp-plain > i { width: 26px; height: 22px; background: #2f918b; }
+
+/* a list behind a word */
+.p-frame .gp-drop { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 20px 0 8px; background: var(--deep); border: 1px solid transparent; color: #f7ead0; text-align: left; position: relative; }
+.gp-drop:hover { border-color: rgba(185, 138, 78, .7); }
+.gp-drop.none { color: #d6c9aa; }
+.gp-drop > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-drop::after { content: ""; position: absolute; right: 7px; top: 11px; border: 4px solid transparent; border-top-color: #d6c9aa; border-bottom: 0; }
+.p-frame.gp-list { padding: 4px 0; }
+.gp-list > div { max-height: min(420px, 70vh); overflow: hidden auto; }
+.p-frame.gp-list button { width: 100%; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; text-align: left; }
+.gp-list button:hover { background: var(--soft); }
+.gp-list button.on { background: var(--picked); }
+.gp-list p { padding: 6px 12px; margin: 0; }
+
+/* what something does */
+.gp-jobs { display: grid; gap: 6px; }
+.gp-jobs > h4 { display: flex; align-items: center; margin-bottom: 0; }
+.p-frame .gp-jobs > h4 > .gp-plus { width: 28px; height: 24px; margin: -4px -6px -4px auto; }
+.gp-job { display: grid; gap: 6px; padding: 6px 6px 6px 8px; background: rgba(11, 26, 34, .35); border-left: 2px solid #8fdcc6; }
+.gp-jobhead { display: flex; align-items: center; gap: 4px; min-height: 24px; }
+.gp-jobhead > span { flex: 1; color: #f7ead0; }
+.gp-job .p-mini { opacity: .6; flex: none; }
+.gp-job .p-mini:hover { opacity: 1; }
+.gp-thens { display: grid; gap: 4px; }
+.gp-then { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-left: 10px; }
+.gp-then > .gp-drop { flex: 1 1 104px; }
+.gp-then > .p-num { flex: 0 1 62px; }
+.gp-then > input { flex: 1 1 100%; order: 3; }
+.p-frame .gp-more { height: 28px; padding: 0 8px; background: var(--deep); color: #d6c9aa; }
+.gp-more.on { color: #8fdcc6; }
+.p-frame .gp-and { justify-self: start; height: 24px; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 6px; margin-left: 8px; color: #d6c9aa; }
+.gp-and:hover { color: #f7ead0; }
+.gp-and svg { width: 14px; height: 14px; }
+.gp-wants { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+.p-frame .gp-wants > button { height: 32px; padding: 0; display: grid; place-items: center; background: var(--deep); border: 1px solid transparent; }
+.gp-wants > button:hover { border-color: rgba(185, 138, 78, .7); }
+.p-frame .gp-wants > button.on { background: var(--picked); border-color: #8fdcc6; }
+.gp-wants > .dim { grid-column: 1 / -1; }
+.gp-tag { color: #d6c9aa; }
+.p-frame.gp-sounds { padding: 8px; display: grid; gap: 8px; }
+.gp-sounds .p-btn { min-width: 0; padding: 0 4px; }
+.gp-keys { display: flex; gap: 2px; }
+.p-frame .gp-keys > button { flex: 1; height: 44px; padding: 20px 0 0; background: #f7ead0; color: #2b1a0b; }
+.p-frame .gp-keys > button:hover { background: #fff8e6; }
+.p-frame .gp-keys > button.on { background: #8fdcc6; }
+.gp-tints { display: flex; flex-wrap: wrap; gap: 4px; }
+.p-frame .gp-tints > button { width: 30px; height: 28px; padding: 0; border: 1px solid rgba(247, 234, 208, .3); }
+.p-frame .gp-tints > button:hover, .p-frame .gp-tints > button.on { border-color: #8fdcc6; }
+.gp-screens { display: flex; gap: 2px; }
+.p-frame .gp-screens > button { width: 26px; height: 22px; padding: 0; }
+.gp-plays { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 6px; }
+.gp-all .gp-one { position: relative; display: grid; }
+.p-frame .gp-all .gp-one > button:first-child { height: 44px; padding: 0; display: grid; place-items: center; overflow: hidden; border: 1px solid transparent; }
+.p-frame .gp-all .gp-one > button:first-child:hover { background: var(--soft); border-color: rgba(185, 138, 78, .7); }
+.p-frame .gp-all .gp-one > button.gp-throw { position: absolute; right: 0; top: 0; width: 18px; height: 18px; padding: 2px; display: none; background: var(--deep); }
+.gp-one:hover > button.gp-throw { display: block; }
+.gp-group-of > button.marked { background: var(--picked) !important; border-color: #8fdcc6 !important; }
+.gp-basics i.gp-bar { width: 26px; height: 10px; margin: 8px 0; background: linear-gradient(90deg, #8fdcc6 60%, #20232b 60%); border: 2px solid #20232b; }
+.gp-basics i.gp-rope { width: 24px; height: 14px; margin: 0 0 12px; border-bottom: 2px solid #f7ead0; border-radius: 0 0 50% 50%; }
+.gp-group-of h5 small { float: right; font-size: 14px; color: #a99c7f; font-weight: normal; }
+.gp-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.gp-rule { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.gp-rule > .p-yes { flex: 1; }
+.gp-rule > .p-num { flex: 0 0 86px; }
+.gp-warn { color: #f0bd5c; }
+.gp-idea { display: block; line-height: 1.3; color: #f7ead0; }
+.gp-group { width: 18px; height: 14px; border: 1.5px solid #d6c9aa; box-shadow: 3px 3px 0 -1px #0b1a22, 3px 3px 0 0 #d6c9aa; }
+.p-frame .gp-lost { color: #f0bd5c; font-weight: bold; }
+.gp .p-row.under::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: #8fdcc6; }
+
+/* a round is over */
+.gp-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 240px; display: grid; justify-items: center; gap: 10px; padding: 18px 22px; background: var(--board); border: 2px solid #b98a4e; color: #f7ead0; }
+.gp-card > strong { font-size: 24px; font-weight: normal; }
+.gp-card > div { display: flex; gap: 8px; margin-top: 4px; }
+.gp-stars { display: flex; gap: 8px; }
+.gp-stars > i { width: 26px; height: 26px; background: #2a4a5a; clip-path: polygon(50% 0, 62% 36%, 100% 36%, 69% 58%, 81% 96%, 50% 72%, 19% 96%, 31% 58%, 0 36%, 38% 36%); }
+.gp-stars > .on { background: #f0bd5c; }
+
+.gp.plays .gp-code { opacity: .35; pointer-events: none; }
+.gp-tile .p-mini { opacity: .7; }
+
+/* what a game that's made in code says about itself */
+.gp-about > h2 { margin: 0; padding: 12px 12px 0; font: 16px/24px Harbor; }
+.gp-about p { margin: 0; color: #d6c9aa; user-select: text; }
+.gp-about > p { padding: 2px 12px 14px; }
+.gp-about :is(dl, ul) { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.gp-about dl > div { display: grid; grid-template-columns: 62px 1fr; gap: 8px; }
+.gp-about dt { color: #f0bd5c; }
+.gp-about dd { margin: 0; color: #d6c9aa; }
+.gp-about li { display: flex; align-items: center; gap: 12px; color: #d6c9aa; }
+.gp-about .gp-stars > i { width: 14px; height: 14px; }

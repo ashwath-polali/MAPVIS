@@ -1,0 +1,107 @@
+/* the paint page in the frame everybody uses: pictures left, the picture in the middle, what goes into it right */
+.p-frame.paint { position: absolute; inset: var(--bar) 0 0; --panel: 0px; --edge: 0px; --side: 300px; }
+.p-frame.paint .p-view { position: absolute; left: var(--list); right: var(--side); top: 0; bottom: var(--foot); overflow: hidden; container-type: size; background: #1f5162; }
+.p-bare .p-frame.paint .p-view { left: 0; right: 0; }
+/* the sea was made for a whole window, and the island in it for the space next to the old panel */
+.p-frame.paint .sea { left: 50%; top: 50%; width: max(122cqw, 214cqh); transform: translate(-37.3%, -50%); transition: transform .6s cubic-bezier(.45, 0, .2, 1); }
+.p-frame.paint .sea:has(.wide) { transform: translate(-53.9%, -50%); width: max(108cqw, 206cqh); }
+.p-frame.paint .full, .p-frame.paint .full.near, .p-frame.paint .sea:has(.wide) ~ .full.near { left: 0; right: 0; top: 14px; padding: 0 12px; margin: 0; font: 24px/32px Deckhand; }
+/* the seven pictures */
+.p-frame.paint .pict { height: 52px; gap: 10px; }
+.p-frame.paint .pict > .p-pic { width: 56px; height: 42px; overflow: hidden; background: var(--deep); }
+.p-frame.paint .pict > .p-pic img { max-width: 100%; max-height: 100%; }
+.p-frame.paint .pict .number { width: auto; height: auto; border: 0; font: 16px/20px Deckhand; color: #d6c9aa; opacity: .6; }
+.p-frame.paint .pict > i { font-style: normal; color: #d6c9aa; opacity: .6; padding-right: 6px; }
+.p-frame.paint .pict > i:is(.is-chosen, .is-painted, .is-painting) { color: #8fdcc6; opacity: 1; }
+.p-frame.paint .pict > i.is-painted { color: #f0bd5c; }
+/* what goes into it */
+.p-frame.paint .goes-in .words { position: static; width: auto; max-height: none; padding: 10px; gap: 8px; background: none; border: 0; border-bottom: 1px solid var(--hair); box-shadow: none; display: flex; flex-direction: column; animation: none; pointer-events: auto; }
+.p-frame.paint .goes-in .words::before, .p-frame.paint .goes-in .words::after { display: none; }
+.p-frame.paint .goes-in :is(h2, .scan) { margin: 0; font: 16px/20px Deckhand; color: #f7ead0; text-shadow: none; white-space: normal; }
+.p-frame.paint .goes-in .reply { height: 32px; padding: 0 8px; font: 16px/20px Deckhand; border: 1px solid var(--hair); background: var(--deep); box-shadow: none; outline: 0; }
+.p-frame.paint .goes-in .reply:focus { border-color: #8fdcc6; }
+.p-frame.paint .goes-in :is(.line, .said) { font: 16px/20px Deckhand; margin: 0; padding: 0; min-height: 0; height: auto; background: none; border: 0; text-align: left; white-space: normal; }
+.p-frame.paint .goes-in button.line { padding: 6px 8px; border: 1px solid var(--hair); display: flex; gap: 8px; align-items: baseline; }
+.p-frame.paint .goes-in button.line:is(:hover, .on) { background: var(--soft); }
+.p-frame.paint .goes-in .words .lister { align-self: stretch; height: 28px; padding: 0 8px; font: 16px/20px Deckhand; background: none; border: 1px solid var(--hair); color: #d6c9aa; box-shadow: none; }
+.p-frame.paint .goes-in .lines_ { min-height: 0; max-height: none; gap: 4px; overflow: visible; }
+.p-frame.paint .goes-in .lines_ li > button:not(.away_) { height: auto; min-height: 28px; padding: 4px 8px; gap: 6px; font: 16px/20px Deckhand; border: 1px solid var(--hair); }
+.p-frame.paint .goes-in .lines_ :is(textarea, input) { font: 16px/20px Deckhand; padding: 6px 8px; min-height: 0; border: 1px solid #8fdcc6; }
+.p-frame.paint .goes-in .ends { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.p-frame.paint .goes-in .olds_ { position: static; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 10px; transform: none; }
+.p-frame.paint .goes-in .olds_ .pickone { width: auto; height: 62px; border: 1px solid var(--hair); }
+.p-frame.paint .goes-in .olds_ .pick { border-color: #8fdcc6; }
+.p-frame.paint .goes-in .olds_ img { width: 100%; height: 100%; object-fit: contain; }
+.p-frame.paint .flats button { width: 100%; min-height: 28px; display: flex; align-items: center; gap: 8px; text-align: left; padding: 0 6px; margin: 0 -6px; }
+.p-frame.paint .flats button:hover { background: var(--soft); }
+.p-frame.paint .flats button > i { flex: none; width: 8px; height: 8px; background: #f0bd5c; }
+/* the buttons stand under each other at the lower edge of the panel, and the one that costs something is the last one */
+/* what gets bigger when somebody looks closer (ui/near.ts) */
+.p-near { position: absolute; inset: 0; transform-origin: 0 0; }
+.p-near[style] { image-rendering: pixelated; }
+.p-frame.paint .buys:not(:has(*)) { display: none; }
+.p-frame.paint .buys { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-top: 1px solid var(--hair); }
+.p-frame.paint :is(.buys, .ends) .button { width: 100%; height: 32px; min-width: 0; padding: 0 10px; font: 16px/20px Deckhand; color: #f7ead0; background: none; border: 1px solid var(--hair); box-shadow: none; text-shadow: none; transform: none; }
+.p-frame.paint :is(.buys, .ends) .button:hover:not(:disabled) { background: var(--soft); border-color: rgba(185, 138, 78, .7); filter: none; }
+.p-frame.paint .ends .button.on { background: var(--picked); border-color: #8fdcc6; }
+.p-frame.paint .buys .button.go { background: #f0bd5c; border-color: #f0bd5c; color: #2b1a0b; font: 16px/20px Harbor; }
+.p-frame.paint .buys .button:disabled { opacity: .38; filter: none; }
+.p-frame.paint .buys .button.go:disabled { background: #f0bd5c !important; color: #2b1a0b !important; opacity: .45 !important; filter: none !important; }
+.p-frame.paint .buys .money { position: static; height: auto; width: auto; min-height: 0; padding: 0; gap: 8px; background: none; border: 0; box-shadow: none; display: flex; align-items: center; justify-content: space-between; }
+.p-frame.paint .buys .money b { font: 16px/20px Deckhand; color: #d6c9aa; }
+.p-frame.paint .buys .money .bar { flex: none; width: 90px; height: 8px; border: 0; }
+.p-frame.paint .buys .p-btn { width: 100%; height: 34px; justify-content: center; }
+.p-frame.paint .buys .uses { font-style: normal; margin-left: 10px; padding: 0 7px; background: rgba(43, 26, 11, .16); }
+.p-frame.paint .todo { display: flex; align-items: center; gap: 8px; min-height: 34px; margin: 0 -6px; padding: 2px 6px; }
+.p-frame.paint .todo.on { background: var(--soft); }
+.todo .goes_ > i { flex: none; width: 20px; height: 20px; text-align: center; background: #f0bd5c; color: #2b1a0b; font: 16px/20px Deckhand; }
+.todo .goes_ > span { flex: 1; min-width: 0; line-height: 18px; }
+.p-frame.paint .todo > .p-btn { flex: none; height: 26px; padding: 0 8px; }
+.p-frame.paint .todo > input { flex: 0 0 104px; width: 104px; }
+.spots.looks .todo { opacity: .55; }
+.spot_ { position: absolute; z-index: 3; width: 24px; height: 24px; margin: -12px 0 0 -12px; display: grid; place-items: center; background: #f0bd5c; color: #2b1a0b; font: 16px/24px Deckhand; box-sizing: border-box; box-shadow: 0 0 0 2px #0b1a22; cursor: default; }
+.spot_.on { background: #f7ead0; box-shadow: 0 0 0 2px #0b1a22, 0 0 0 5px #f0bd5c; z-index: 4; }
+.paint .as-game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; background: #0b1a22; }
+.pays-say { margin: 0; color: #d6c9aa; }
+.p-yesno { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+@media (max-width: 1500px) { .p-frame.paint { --side: 280px; } }
+.p-frame.paint .goes-in .said { color: #8fdcc6; text-shadow: none; }
+.p-frame.paint .goes-in .said b { font: inherit; color: #f7ead0; }
+/* tries lie on a tray that was made for a whole window too */
+.p-frame.paint .tray { position: absolute; inset: 0; scale: .74; transform-origin: 37.3% 50%; }
+.p-frame.paint .sea:has(.wide) .tray { transform-origin: 53.9% 50%; }
+/* both islands next to each other, whole, between the two panels */
+.p-frame.paint .sea.next { width: max(100cqw, 205.4cqh); transform: translate(-50%, -50%); }
+/* a row goes to its thing, and its button is about that thing only */
+.p-frame.paint .todo .goes_ { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0; background: none; border: 0; font: 16px/20px Deckhand; color: #f7ead0; text-align: left; cursor: pointer; }
+.p-frame.paint .todo .goes_:hover span { color: #8fdcc6; }
+.p-frame.paint .sentence { padding: 6px 8px; background: var(--deep); color: #d6c9aa; border-left: 2px solid #8fdcc6; }
+.p-frame.paint .which .p-two > span { display: grid; min-width: 0; }
+.p-frame.paint .which .p-btn { width: 100%; justify-content: flex-start; overflow: hidden; }
+/* paying never looks like going on */
+.p-frame.paint .buys .p-btn.pays_ { justify-content: space-between; background: none; border: 1px solid #f0bd5c; color: #f7ead0; }
+.p-frame.paint .buys .p-btn.pays_:hover:not(:disabled) { background: rgba(240, 189, 92, .16); }
+.p-frame.paint .buys .p-btn.pays_ .uses { font: 16px/20px Deckhand; color: #f0bd5c; background: none; padding: 0; }
+/* gold is only the button in the bar that goes to the next page */
+.p-frame.paint .buys .p-btn.main_ { border: 1px solid #8fdcc6; color: #f7ead0; background: rgba(143, 220, 198, .12); }
+.p-frame.paint .buys .p-btn.main_:hover:not(:disabled) { background: rgba(143, 220, 198, .26); }
+
+/* one big thing alone, and four words */
+.guess { width: 460px; max-width: 84vw; }
+.guess > p { margin: 0 0 10px; color: #d6c9aa; }
+.guess .thing { display: grid; place-items: center; height: min(320px, 46vh); margin-bottom: 10px; background: #16323c; }
+.guess .thing img { image-rendering: pixelated; }
+.guess .p-two { gap: 8px; }
+.guess .p-two .p-btn { height: 36px; justify-content: center; }
+.p-yesno .of { margin-right: auto; align-self: center; color: #a99f86; }
+.p-frame.paint .todo.saws { flex-wrap: wrap; }
+.p-frame.paint .todo.saws .goes_ { flex: 1 0 100%; }
+.p-frame.paint .todo.saws .p-btn { margin-left: 28px; }
+.p-frame.paint .todo.saws .p-btn + .p-btn { margin-left: 0; }
+
+/* the sea lies in the light of the island */
+.p-frame.paint.evening .sea { background: #6f7ab0; }
+.p-frame.paint.night .sea { background: #424e84; }
+.p-frame.paint:is(.evening, .night) .sea > img { mix-blend-mode: multiply; }
+.p-frame.paint.evening .lake { filter: brightness(.5) hue-rotate(60deg); }
+.p-frame.paint.night .lake { filter: brightness(.32) hue-rotate(60deg); }

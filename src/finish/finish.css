@@ -1,0 +1,209 @@
+@import './missing.css';
+/* the four pages that come after the painting. the letters, the glass and the tools are the frame's */
+.isle-page { position: absolute; inset: 0; overflow: hidden; }
+.isle-page > .water { --x: 0px; --y: 0px; --z: 2; position: absolute; inset: 0; overflow: hidden; image-rendering: pixelated; background: url(/sea/water.webp) var(--x) var(--y) / calc(2048px * var(--z)) auto; }
+.isle-page > .water i { position: absolute; inset: 0; background: url(/sea/light.webp) var(--x) var(--y) / calc(1024px * var(--z)) auto; animation: shine 7s ease-in-out infinite; }
+.isle-page > .water i + i { background-position: calc(var(--x) + 390px * var(--z)) calc(var(--y) + 190px * var(--z)); animation-delay: -3.5s; }
+/* the evening lies on the sea, and the island gets dark by itself, so its lamps stay bright */
+.isle-page > .water::after { content: ""; position: absolute; inset: 0; background: #6f7ab0; mix-blend-mode: multiply; opacity: var(--dusk, 0); }
+.isle-page > .water.night::after { background: #424e84; }
+@keyframes shine { 0%, 100% { opacity: 0; } 50% { opacity: .95; } }
+.isle-page > .view { position: absolute; inset: 0; outline: none; }
+.isle-page > .view.wait { cursor: progress; }
+
+.isle-page .tools { top: calc(var(--bar) + 12px); }
+.isle-page :is(.tool, .choice).on b { color: var(--teal); }
+.thor-pic { width: 40px; height: 58px; overflow: hidden; background: url(/thor.png) calc(-16px * .83) calc(-156px * .83) / calc(1008px * .83) auto; image-rendering: pixelated; }
+.choices { position: absolute; left: calc(var(--edge) + 144px + 8px); top: calc(var(--bar) + 12px); display: grid; gap: 6px; }
+.choice { height: 52px; min-width: 150px; display: flex; align-items: center; gap: 12px; border-width: 6px 14px; }
+.choice i { width: 24px; height: 24px; border: 3px solid #0b1a22; flex: none; }
+.sizes { display: flex; gap: 6px; }
+.sizes .choice { min-width: 0; width: 52px; justify-content: center; border-width: 6px; }
+.sizes i { border: 0; border-radius: 50%; background: var(--ink); }
+.sizes .on i { background: var(--teal); }
+
+.isle-page .say { left: calc(var(--edge) + 144px + 8px); max-width: calc(100vw - 660px); }
+.isle-page .say p { overflow: hidden; text-overflow: ellipsis; }
+.isle-page .say .button { flex: none; margin-left: 24px; }
+.fours { display: flex; gap: 6px; margin-right: 20px; }
+.fours i { position: relative; width: 26px; height: 26px; border: 3px solid var(--ink); background: #0b1a22; overflow: hidden; }
+.fours i::before { content: ""; position: absolute; inset: 0; background: var(--teal); transform-origin: 0 50%; transform: scaleX(var(--full, 0)); transition: transform .3s; }
+.fours i.now::after { content: ""; position: absolute; inset: 0; background: var(--ink); animation: beat 1s ease-in-out infinite; }
+@keyframes beat { 0%, 100% { opacity: .1; } 50% { opacity: .75; } }
+.isle-page .spot { pointer-events: none; }
+.isle-page .spot.bad { background: var(--alarm); color: #2a120b; }
+.isle-page .spot.bad::after { background: var(--alarm); }
+.middle { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; gap: 22px; justify-items: center; text-align: center; }
+
+@media (max-height: 760px) {
+  .isle-page .tools, .choices { top: calc(var(--bar) + 8px); }
+  .choices { left: calc(var(--edge) + 124px + 6px); }
+  .choice { height: 44px; min-width: 126px; }
+  .sizes .choice { width: 44px; }
+  .isle-page .say { left: calc(var(--edge) + 124px + 6px); max-width: calc(100vw - 440px); }
+  .thor-pic { width: 26px; height: 38px; background-position: calc(-16px * .54) calc(-156px * .54); background-size: calc(1008px * .54) auto; }
+}
+
+/* what somebody can pick right next to a thing, and the marks he can press */
+.p-frame.on-sea .next-to { position: absolute; z-index: 6; display: flex; gap: 2px; padding: 4px; margin-top: calc(var(--bar) * -1 - 8px); transform: translate(-50%, -100%); background: #14232d; border: 1px solid #3a4b55; }
+.isle-page button.spot.bad { color: #2a120b; }
+.isle-page button.spot.bad:hover { background: #ffc3b1; }
+.p-frame.on-sea > button.point { padding: 0; cursor: pointer; pointer-events: auto; }
+.side-of { display: block; width: 12px; height: 16px; border: 2px solid currentColor; }
+.side-of.left { transform: skewY(26deg); }
+.side-of.right { transform: skewY(-26deg); }
+.side-of.flat { width: 12px; height: 12px; transform: scaleY(.55) rotate(45deg); }
+
+/* spots */
+.isle-page .spot[data-spot], .p-frame.on-sea .spot[data-spot] { pointer-events: auto; cursor: grab; touch-action: none; user-select: none; }
+.isle-page button.spot { border: 0; color: var(--ink); cursor: pointer; pointer-events: auto; }
+.isle-page button.spot:hover { background: #1d3b49; }
+.isle-page button.spot.lit { color: #10242b; }
+.ship { filter: brightness(calc(1 - var(--dusk, 0) * .42)); position: absolute; pointer-events: none; image-rendering: pixelated; background: url(/py/ship.webp) no-repeat; }
+/* it ends above the gold button, and only the code in it scrolls when there's a lot of it */
+.about { position: absolute; right: var(--edge); top: calc(var(--bar) + 12px); max-height: calc(100vh - var(--bar) - 112px); width: 540px; display: flex; flex-direction: column; gap: 18px; }
+.about > * { flex: none; }
+.about > .lines { flex: 0 1 auto; }
+.about > .lines:has(pre) { min-height: 120px; }
+.about .field { margin: 0; }
+.ask-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.ask-row .choice { min-width: 0; }
+/* the students and the things somebody can put at a spot, as big as they're drawn, and the one that's picked next to what he does */
+.cast { display: block; flex: none; background-repeat: no-repeat; image-rendering: pixelated; }
+.casts { display: grid; justify-content: space-between; gap: 2px; flex: 0 1 auto; min-height: 90px; max-height: 332px; overflow-y: auto; scrollbar-color: #b98a4e transparent; scrollbar-width: thin; }
+.casts[data-of=who] { grid-template-columns: repeat(auto-fill, 50px); }
+.casts[data-of=thing] { grid-template-columns: repeat(auto-fill, 48px); }
+.casts[data-of=names] { grid-template-columns: 1fr 1fr; }
+.casts button { display: grid; place-items: center; min-height: 48px; border: 3px solid transparent; }
+.casts:not([data-of=names]) button { padding: 0; }
+.casts[data-of=names] button { place-items: center start; padding: 0 10px; font-size: 24px; line-height: 28px; text-align: left; }
+.cast.own { width: 44px; height: 44px; object-fit: contain; }
+.casts button:hover, .casts button:focus-visible { background: rgb(255 246 227 / .16); outline: none; }
+.casts button.on { border-color: var(--teal); background: rgb(255 246 227 / .1); }
+.cast-row { display: flex; align-items: center; gap: 12px; }
+.casted { flex: none; display: grid; place-items: center; min-width: 56px; min-height: 56px; background: #0b1a22; border: 3px solid #0b1a22; }
+.casted:hover, .casted:focus-visible { border-color: var(--teal); outline: none; }
+.lines { display: flex; flex-direction: column; gap: 14px; }
+.ends { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ends .button { margin-left: auto; }
+.lines pre { min-height: 0; overflow-y: auto; scrollbar-color: #b98a4e transparent; scrollbar-width: thin; margin: 0; padding: 12px 14px; background: #0b1a22; font: 24px/40px Deckhand, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lines pre > div:empty { height: 16px; }
+.lines i { font-style: normal; background: var(--teal); color: #10242b; padding: 2px 3px 4px; }
+.lines u { text-decoration: none; color: #f3b987; }
+.lines s { text-decoration: none; color: #9cc7f0; }
+.away { color: var(--alarm); font-size: 24px; line-height: 32px; }
+.away:hover { color: #fff; }
+@media (max-height: 760px) {
+  .about { width: 384px; gap: 12px; max-height: calc(100vh - var(--bar) - 88px); }
+  .about .write { display: flex; align-items: center; gap: 14px; }
+  .about .write b { margin: 0; }
+  .about .field { height: 48px; }
+  .about .choice { border-width: 6px; }
+  .ask-row { gap: 4px; }
+  .casts { max-height: 236px; }
+  .lines pre { line-height: 32px; padding: 6px 10px; }
+  .lines { gap: 8px; }
+}
+.isle-page .spot.low { transform: translate(-50%, 16px); }
+.isle-page .spot.low::after { top: auto; bottom: 100%; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.isle-page .spot.sideways { transform: translate(calc(-100% - 14px), -50%); }
+.isle-page .spot.sideways.on-right { transform: translate(14px, -50%); }
+.isle-page .spot.sideways::after { top: calc(50% - 9px); bottom: auto; left: 100%; width: 14px; height: 18px; margin: 0; transform: none; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.isle-page .spot.sideways.on-right::after { left: -14px; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+.isle-page .spot.high { transform: translate(-50%, calc(-100% - 64px)); }
+.isle-page .spot.high::after { width: 4px; height: 60px; margin-left: -2px; clip-path: none; }
+.isle-page .spot.deep { transform: translate(-50%, 60px); }
+.isle-page .spot.deep::after { top: auto; bottom: 100%; width: 4px; height: 56px; margin-left: -2px; clip-path: none; }
+.isle-page .spot:hover, .isle-page .spot.lit { z-index: 3; }
+.lines em { font-style: normal; color: var(--dim); }
+
+/* the place where the game happens */
+
+
+
+.area { border: 4px solid var(--teal); background: rgba(143, 220, 198, .22); }
+.area.stop { border-color: var(--alarm); background: rgba(247, 165, 140, .28); }
+.area.lit { background: rgba(247, 165, 140, .55); }
+.waters { position: absolute; left: var(--edge); top: calc(var(--bar) + 12px); display: grid; gap: 6px; }
+.big-sea .say { left: var(--edge); max-width: calc(100vw - 420px); }
+@media (max-height: 760px) { .game-pic { --gw: min(100vw - 300px, (100vh - var(--bar) - 100px) * 688 / 384); top: calc(var(--bar) + 10px); } .game-pic.beside { --gw: min(100vw - 560px, (100vh - var(--bar) - 100px) * 688 / 384); left: calc(var(--edge) + 134px); } }
+
+/* what came back from whoever looked at it */
+.isle-page .sent-back { position: absolute; z-index: 3; right: var(--edge); top: calc(var(--bar) + 12px); max-width: 440px; background: var(--ink); color: #2a1b0c; padding: 10px 22px 14px; }
+.isle-page .sent-back b { font: 24px/32px Harbor; opacity: .72; }
+.note-at { position: absolute; width: 0; height: 0; z-index: 4; }
+.tick { flex: none; position: relative; width: 34px; height: 34px; background: #1f5a4c; }
+.tick::after { content: ""; position: absolute; left: 12px; top: 5px; width: 7px; height: 15px; border: solid var(--ink); border-width: 0 4px 4px 0; transform: rotate(45deg); }
+.tick:hover { background: #2a7a66; }
+@media (max-height: 760px) { .isle-page .sent-back { max-width: 350px; padding: 6px 16px 10px; } }
+
+/* the day it gets into the game. the canvas lies between the ocean and the names, and the evening light over both */
+.ocean > .comes-up { cursor: default; }
+.ocean:has(> .comes-up) > .glow { z-index: 1; }
+.ocean > span:has(> [data-at=west]) > i { position: absolute; left: 0; top: 0; }
+[data-day] > :is(.waters, .say, .yes, .sent-back), body:has([data-day=deep], [data-day=up]) .bar-of { display: none; }
+[data-day=named] .comes-up { pointer-events: none; }
+.made { position: absolute; left: 0; right: 0; top: 50%; z-index: 2; display: grid; justify-items: center; text-align: center; text-shadow: 0 0 18px #0b1a22, 0 3px 0 #0b1a22; pointer-events: none; animation: made .7s cubic-bezier(.2, .8, .3, 1) both; }
+.made h1 { font: 96px/104px Harbor; letter-spacing: 3px; max-width: 94vw; overflow-wrap: anywhere; }
+.made p { font-size: 40px; line-height: 48px; max-width: 80vw; margin: 6px 0 30px; animation: made .6s .35s ease-out both; }
+.made .button { text-shadow: none; pointer-events: auto; animation: made .5s .75s ease-out both; }
+@keyframes made { from { opacity: 0; transform: translateY(16px); } }
+@media (prefers-reduced-motion: reduce) { .made, .made > * { animation: none; } }
+@media (max-height: 760px) { .made h1 { font: 64px/70px Harbor; } .made p { font-size: 32px; line-height: 40px; margin: 2px 0 18px; } }
+
+/* the pages after the drawing in the frame every editor has. the sea and the island lie under it, and the mouse gets through where nothing is */
+.p-frame.on-sea { background: none; pointer-events: none; }
+.p-frame.on-sea > :not(.spot, .p-view) { pointer-events: auto; }
+.p-frame.on-sea > :is(.spot, .ship, .note-at) { margin-top: calc(var(--bar) * -1); }
+.p-frame.on-sea > .ring { margin-top: calc(var(--bar) * -1 - 15px); }
+.p-frame.on-sea > .ship { pointer-events: none; }
+.p-frame .on-sea-empty, .on-sea > .on-sea-empty { background: none; display: grid; place-items: center; pointer-events: auto; }
+.on-sea .thor-pic { width: 32px; height: 28px; background-size: calc(1008px * .5) auto; background-position: -9px -80px; }
+.on-sea .dye { flex: none; width: 16px; height: 16px; border: 1px solid #0b1a22; }
+.on-sea .nib { border-radius: 50%; background: #f7ead0; margin: 0 5px; }
+.on-sea .p-strip .p-gap { flex: 1; }
+.on-sea .fours { display: flex; gap: 3px; }
+.on-sea .fours > i { width: 26px; height: 8px; }
+.p-slot .dim, .on-sea .dim { color: #d6c9aa; font: 16px/20px Deckhand, monospace; }
+/* the names on the island, flat like everything around them */
+.p-frame.on-sea > .spot { padding: 2px 8px 3px; border: 0; background: #14212a; color: #f7ead0; font: 16px/20px Deckhand, monospace; text-shadow: none; box-shadow: none; }
+.p-frame.on-sea > .spot::after { background: #14212a; }
+.p-frame.on-sea > button.spot { pointer-events: auto; }
+.p-frame.on-sea > button.spot:hover, .p-frame.on-sea > button.spot:hover::after { background: #1d3b49; }
+.p-frame.on-sea > .spot.lit, .p-frame.on-sea > .spot.lit::after { background: #8fdcc6; color: #10242b; }
+.p-frame.on-sea > .spot.bad, .p-frame.on-sea > .spot.bad::after { background: #f7a58c; color: #2a120b; }
+.p-frame.on-sea > .point { position: absolute; width: 12px; height: 12px; margin: calc(var(--bar) * -1 - 6px) 0 0 -6px; border-radius: 50%; background: #f7a58c; border: 2px solid #0b1a22; }
+.on-sea .mark { width: 10px; height: 10px; border-radius: 50%; background: #8fdcc6; border: 1px solid #0b1a22; }
+.on-sea .mark.folk { background: #f0bd5c; }
+.on-sea .mark.way { width: 18px; height: 0; border: 0; border-top: 2px dashed #f7ead0; border-radius: 0; background: none; }
+/* who stands on a spot, inside of the panel */
+.on-sea .p-panel .ask-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }
+.on-sea .p-panel .choice { min-width: 0; height: 32px; padding: 0 8px; justify-content: center; border: 1px solid var(--hair); background: none; box-shadow: none; filter: none; text-shadow: none; font: 16px/20px Deckhand, monospace; }
+.on-sea .p-panel .choice b { font: inherit; color: #f7ead0; text-shadow: none; }
+.on-sea .p-panel .choice:hover { background: var(--soft); }
+.on-sea .p-panel .choice.on { background: var(--picked); border-color: #8fdcc6; }
+.on-sea .p-panel .casts { max-height: 232px; }
+.on-sea .p-panel .casts button { border: 1px solid transparent; }
+.on-sea .p-panel .casts button.on { border-color: #8fdcc6; background: var(--picked); }
+.on-sea .p-panel .casts[data-of=names] button { min-height: 28px; font: 16px/20px Deckhand, monospace; }
+.on-sea .p-panel .cast-row { align-items: start; gap: 8px; }
+.on-sea .p-panel .cast-row > .ask-row { flex: 1; grid-template-columns: 1fr; }
+.on-sea .p-panel .casted { min-width: 52px; min-height: 52px; border: 1px solid var(--hair); background: var(--deep); }
+.on-sea .p-panel .lines { gap: 8px; }
+.on-sea .p-panel .lines pre { max-height: none; padding: 8px; font: 16px/22px Deckhand, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.on-sea .p-panel .lines .p-btn { justify-self: end; align-self: flex-end; }
+.on-sea .mark.bare { background: none; border-color: #d6c9aa; }
+.on-sea .of-water { padding: 6px 0; border-bottom: 1px solid var(--hair); }
+.on-sea .of-water > h4 { margin: 0; padding: 4px 12px; font: inherit; color: #d6c9aa; }
+.on-sea .on-sea-empty { gap: 12px; align-content: center; }
+.on-sea .on-sea-empty > p { margin: 0; padding: 8px 12px; background: var(--deep); border: 1px solid var(--hair); }
+[data-day] > .p-frame, body:has([data-day=deep], [data-day=up]) .p-bar { display: none; }
+/* the names on the ocean are as big as on the ocean of the group */
+.big-sea .none { font: 16px/20px Deckhand, monospace; padding: 2px 8px; }
+/* a spot he hardly fits through. the island under it can still be seen */
+.isle-page .ring { position: absolute; z-index: 2; width: 30px; height: 30px; min-height: 0; padding: 0; margin: -15px 0 0 -15px; border: 2px solid var(--alarm); border-radius: 50%; background: transparent; box-shadow: 0 0 0 1px rgba(11, 26, 34, .7), inset 0 0 0 1px rgba(11, 26, 34, .5); cursor: pointer; }
+.isle-page .ring:hover, .isle-page .ring:focus-visible { border-color: #8fdcc6; background: rgba(143, 220, 198, .2); }
+
+/* the button under the list of who's there */
+.adds-here { padding: 10px 12px; }
+.p-frame .adds-here .p-btn { width: 100%; }

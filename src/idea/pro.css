@@ -1,0 +1,33 @@
+/* the idea page in the frame: the ocean in the middle, all the questions right */
+.p-frame.idea-page { --side: 340px; }
+.p-frame.idea-page .p-view { position: absolute; left: 0; right: var(--side); top: 0; bottom: var(--foot); overflow: hidden; }
+.p-bare .p-frame.idea-page .p-view { right: 0; }
+.p-frame.idea-page .idea { inset: 0; }
+.p-frame.idea-page .voyage::after, .p-frame.idea-page .voyage::before { display: none; }
+.p-frame.idea-page .another { position: absolute; left: auto; right: 12px; bottom: 12px; top: auto; height: 32px; padding: 0 12px; font: 16px/20px Deckhand; background: var(--board); border: 1px solid var(--hair); color: #f7ead0; }
+.idea-side .p-body { display: flex; flex-direction: column; }
+.idea-form { flex: 1 0 auto; }
+.idea-form .p-part { display: grid; gap: 6px; }
+.idea-form .p-part > h4 { margin: 0; color: #f7ead0; }
+.idea-form p { margin: 0; height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #d6c9aa; opacity: .7; }
+.idea-form p.told { color: #f0bd5c; opacity: 1; }
+.idea-form :is(input, textarea).p-field { width: 100%; padding: 6px 8px; background: var(--deep); border: 1px solid var(--hair); resize: none; user-select: text; display: block; }
+.idea-form input.p-field { height: 32px; }
+.idea-form :is(input, textarea).p-field:focus { border-color: #8fdcc6; outline: 0; }
+.idea-form .truth { display: grid; gap: 4px; }
+.idea-form .sure { display: flex; gap: 14px; }
+.idea-side :is(.idea-say, .sent-back) { position: static; transform: none; width: auto; height: auto; min-height: 0; margin: 0; padding: 8px 10px; font: 16px/20px Deckhand; white-space: normal; background: none; border: 0; border-top: 1px solid var(--hair); box-shadow: none; text-align: left; }
+.idea-side .sent-back { color: #f0bd5c; }
+.idea-side .sent-back :is(b, p) { font: 16px/20px Deckhand; margin: 0; }
+.idea-side .button { position: static; width: 100%; height: 32px; padding: 0 10px; font: 16px/20px Deckhand; color: #f7ead0; background: none; border: 1px solid var(--hair); box-shadow: none; text-shadow: none; transform: none; }
+.idea-side .button:hover:not(:disabled) { background: var(--soft); }
+.idea-side .button.go { background: #f0bd5c; border-color: #f0bd5c; color: #2b1a0b; font: 16px/20px Harbor; }
+/* the ocean flies to the right half of a window, because the questions used to be left. so it starts further out here */
+.p-frame.idea-page .p-view > .idea { left: -38%; right: 0; }
+.idea-form textarea.p-field { height: 52px; }
+.idea-form textarea.p-field[rows="3"] { height: 72px; }
+
+/* how much still fits, only for the box somebody types in */
+.idea-form .p-room { position: relative; display: block; }
+.idea-form .p-room > i { display: none; position: absolute; right: 2px; bottom: 2px; padding: 0 4px; background: var(--deep); color: var(--dim); font: 16px/18px Deckhand, monospace; opacity: 1; pointer-events: none; }
+.idea-form .p-room:focus-within > i { display: block; }

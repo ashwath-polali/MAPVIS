@@ -1,0 +1,18 @@
+/* the line that shows somebody how it works, next to where he has to click */
+.first { position: fixed; left: 0; top: 0; z-index: 25; max-width: min(420px, 90vw); padding: 10px 12px 6px; background: #f7ead0; color: #2b1a0b; font: 16px/20px Deckhand, monospace; box-shadow: 0 0 0 2px #0b1a22; pointer-events: none; user-select: none; }
+.first.away { opacity: 0; visibility: hidden; }
+.first > p { margin: 0; white-space: nowrap; }
+.first > div { display: flex; align-items: center; gap: 4px; margin: 4px -6px 0 0; }
+.first span { flex: 1; color: #7a6242; padding-right: 18px; }
+.first button { height: 26px; padding: 0 6px; background: none; border: 0; color: #2b1a0b; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; pointer-events: auto; }
+.first button:hover { background: #e8d5ae; }
+.first button:focus-visible { outline: 2px solid #2b1a0b; }
+.first.away button { pointer-events: none; }
+.first::before { content: ''; position: absolute; background: #f7ead0; }
+.first[data-way=right]::before { left: -9px; top: calc(var(--at) - 9px); width: 9px; height: 18px; clip-path: polygon(100% 0, 100% 100%, 67% 100%, 67% 83%, 33% 83%, 33% 67%, 0 67%, 0 33%, 33% 33%, 33% 17%, 67% 17%, 67% 0); }
+.first[data-way=over]::before { bottom: -9px; left: calc(var(--at) - 9px); width: 18px; height: 9px; clip-path: polygon(0 0, 100% 0, 100% 33%, 83% 33%, 83% 67%, 67% 67%, 67% 100%, 33% 100%, 33% 67%, 17% 67%, 17% 33%, 0 33%); }
+.first[data-way=under]::before { top: -9px; left: calc(var(--at) - 9px); width: 18px; height: 9px; clip-path: polygon(0 100%, 100% 100%, 100% 67%, 83% 67%, 83% 33%, 67% 33%, 67% 0, 33% 0, 33% 33%, 17% 33%, 17% 67%, 0 67%); }
+.first-ring { position: fixed; z-index: 24; border: 2px solid #f7ead0; pointer-events: none; animation: first-ring 1.2s steps(2, jump-none) infinite; }
+.first-ring[hidden] { display: none; }
+@keyframes first-ring { from { opacity: 1; } to { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .first-ring { animation: none; } }

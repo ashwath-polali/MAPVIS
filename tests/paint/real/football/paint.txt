@@ -1,0 +1,38 @@
+ISLAND
+A piece of a stadium on a high green island. At the back right a pair of white goal posts stands as tall as the trees, and one brown football as big as a boat is stuck between them on the crossbar. There is only one of each. In front of them lies the end of a green field with white lines and small orange corner markers. On the left a straight piece of brown red running track goes past the field with five black wooden boxes in a row on it, each with one big teal paw print on its side. Behind it a low black fence is hung with sheets of cream paper, painted with a star, a heart, a football and paw prints. Behind that rises a stand with bright blue fronts, silver benches and a dark metal roof with warm lamps. There is a small dark scoreboard, a bench with four silver helmets and an empty notice board. Steps go down on the right to a stone landing with a wooden dock. Tall firs, nearly black, stand at the back.
+
+GAME
+A football field in a small stadium in the evening, seen from the side as if you sat high up in a stand across from it.
+
+The lower half is the field: smooth, even green grass from the left edge to the right edge in the last warm sunlight, completely empty and without dark shadows, with thin white lines straight across it from its back to its front, all the same distance apart. Behind a thicker white line near the right edge are short slanted white stripes.
+
+Above the grass a flat strip of brown red running track with two pale lines goes across from edge to edge, empty too. Behind it is a low black fence hung with sheets of cream paper, each painted with one gold star, one red heart, one brown football or one teal paw print.
+
+In the middle at the back stands one long stand with bright blue fronts, five rows of empty silver benches, a small grey box with lit windows in its top row and a dark metal roof with warm lamps under its edge. Left of it is a small black scoreboard with blank pale lamps. Near the right edge, behind the grass, one pair of thin white goal posts reaches high up into the sky.
+
+Behind everything tall firs, nearly black, stand close together on both sides, and the sky is orange at the bottom and violet at the top, with a few long thin peach clouds.
+
+THINGS
+black_shirt_runs: a teenage football player seen from the side, facing right, with a shiny silver helmet with a black face guard, a black shirt with two short white marks on the chest, black pants and black shoes, running fast and leaning forward, the left leg far in front, the right leg far behind and both arms bent
+white_shirt_runs: a teenage football player seen from the side, facing right, with a dark grey helmet with a white face guard, a white shirt with two short black marks on the chest, white pants and white shoes, running fast and leaning forward, the left leg far in front, the right leg far behind and both arms bent
+black_shirt: a teenage football player seen from the side, facing right, with a shiny silver helmet with a black face guard, a black shirt with two short white marks on the chest, black pants and black shoes, standing with bent knees and both hands on them, ready to run
+white_shirt: a teenage football player seen from the side, facing right, with a dark grey helmet with a white face guard, a white shirt with two short black marks on the chest, white pants and white shoes, standing with bent knees and both hands on them, ready to run
+black_shirt_jumps: a teenage football player seen from the side, facing right, with a shiny silver helmet with a black face guard, a black shirt with two short white marks on the chest, black pants and black shoes, jumping with both arms stretched up and the hands open to catch something
+white_shirt_jumps: a teenage football player seen from the side, facing right, with a dark grey helmet with a white face guard, a white shirt with two short black marks on the chest, white pants and white shoes, jumping with both arms stretched up and the hands open to catch something
+black_shirt_lies: a teenage football player seen from the side, facing right, with a shiny silver helmet with a black face guard, a black shirt with two short white marks on the chest, black pants and black shoes, lying flat on the stomach with both arms stretched out in front
+white_shirt_lies: a teenage football player seen from the side, facing right, with a dark grey helmet with a white face guard, a white shirt with two short black marks on the chest, white pants and white shoes, lying flat on the stomach with both arms stretched out in front
+cheerleader: a cheerleader seen from the front, a teenage girl with brown hair in a ponytail, in a black cheer uniform with long sleeves, teal and white stripes, black leggings and white sneakers, standing with a black pom pom and a teal pom pom on her hips
+cheerleader_up: a cheerleader seen from the front, a teenage girl with brown hair in a ponytail, in a black cheer uniform with long sleeves, teal and white stripes, black leggings and white sneakers, jumping with both arms up, a black pom pom in one hand and a teal pom pom in the other
+football: three small brown leather footballs next to each other in one row with space between them, each one with white laces and a white stripe near each end, seen from the side
+paw_box: a low black wooden box, wider than it is tall, with one big teal paw print on its front
+round_sign: a big round flat disc of plain cream cardboard with a thin teal line around its edge, on a short wooden stick
+chalk_cross: two short thick white chalk lines that cross in the middle, flat on the ground, seen from the side so they look squashed
+
+HOST
+A tall sailor with long green hair and a purple hat with a feather. He wears a yellow rain coat over a striped shirt, a wide leather belt, green pants and black rubber boots. He has a big friendly smile. While waiting, he winds a thick rope around his arm, looks up at the sky and hangs the rope back over his shoulder.
+
+COVER
+The brown leather of a football seen from very close, with small round bumps all over it, a dark seam through the middle, a row of thick white laces over the seam, one wide white painted stripe on the left and one on the right, and a few wet blades of green grass that stick to it.
+
+TROPHY
+a small black wooden box with a teal paw print on its front and a brown football lying on top of it

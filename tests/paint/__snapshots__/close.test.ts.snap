@@ -1,0 +1,51 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the close look > at-night: asks about what matters, from the left to the right 1`] = `
+[
+  "Are the willows right?",
+  "Is the bandstand right?",
+  "Are the drums right?",
+  "Is the horn right?",
+  "Is the empty notice board right?",
+]
+`;
+
+exports[`the close look > bandstand-1: asks about what matters, from the left to the right 1`] = `
+[
+  "Are the willows right?",
+  "Is the bandstand right?",
+  "Are the drums right?",
+  "Is the horn right?",
+  "Is the empty notice board right?",
+]
+`;
+
+exports[`the close look > culinary-arts: asks about what matters, from the left to the right 1`] = `
+[
+  "Are the apple trees right?",
+  "Are the chair stacks right?",
+  "Is the kitchen right?",
+  "Is the copper pot right?",
+  "Are the railings right?",
+]
+`;
+
+exports[`the close look > drama-club: asks about what matters, from the left to the right 1`] = `
+[
+  "Are the red and yellow trees right?",
+  "Are the posters right?",
+  "Is the cardboard castle right?",
+  "Is the painted rock right?",
+  "Is the theater right?",
+]
+`;
+
+exports[`the close look > football: asks about what matters, from the left to the right 1`] = `
+[
+  "Is the home stand right?",
+  "Is the fence right?",
+  "Are the paw boxes right?",
+  "Is the scoreboard right?",
+  "Are the goal posts right?",
+]
+`;

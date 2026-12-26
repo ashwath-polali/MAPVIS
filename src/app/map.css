@@ -1,0 +1,53 @@
+/* the page of a map: its picture, and at the right everything somebody wants to know about it */
+.around .mp { --side: 520px; --foot: 0px; }
+.mp > .p-view { background: #1d4049 url(/look/sea.webp) center / cover; }
+.mp .look { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: none; }
+.mp .look img { width: 100%; height: 100%; object-fit: contain; padding: 28px; image-rendering: auto; }
+.mp .look img.clear { padding: 28px; object-position: 50% 50%; }
+.mp-was { position: absolute; left: 16px; bottom: 16px; z-index: 2; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); padding: 8px 8px 8px 16px; background: var(--board); border: 1px solid var(--hair); }
+.mp-side { position: absolute; right: 0; top: 0; bottom: 0; width: var(--side); overflow-y: auto; border-left: 1px solid var(--hair); background: var(--board); }
+.mp-side > section { padding: 18px 24px 20px; border-bottom: 1px solid var(--hair); }
+.mp-side > section:last-child { border-bottom: 0; }
+.mp-side h1 { margin: 0; font: 32px/40px Harbor; color: #f7ead0; overflow-wrap: anywhere; user-select: text; }
+.mp-side h2 { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; min-height: 32px; font: 24px/32px Harbor; color: #f7ead0; }
+.mp-side h3 { margin: 10px 0 2px; font: 16px/20px Deckhand, monospace; color: #97a5a4; }
+.mp-side p { margin: 0; color: #d6c9aa; }
+.mp-side .mp-state { margin-top: 6px; display: flex; align-items: baseline; gap: 10px; color: #f7ead0; }
+.mp-state::before { content: ""; flex: none; align-self: center; width: 10px; height: 10px; border-radius: 50%; background: #97a5a4; }
+.mp-state.live::before { background: #8fdcc6; }
+.mp-state.draft::before { background: #f0bd5c; }
+.mp-state.waits::before { background: none; border: 2px solid #f0bd5c; }
+.mp-side .mp-next { margin-top: 8px; }
+.mp-do { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.p-frame .mp-do .p-btn { height: 44px; padding: 0 20px; font: 24px/32px Harbor; }
+.mp-steps { display: grid; }
+.p-frame .mp-steps > a { display: flex; align-items: center; gap: 12px; height: 38px; margin: 0 -10px; padding: 0 10px; color: #f7ead0; }
+.mp-steps > a:hover, .mp-old > li:hover { background: var(--soft); }
+.mp-steps u { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid #6d7f82; border-radius: 50%; color: #97a5a4; font: 16px/18px Deckhand; text-decoration: none; }
+.mp-steps .doing u { border: 2px solid #8fdcc6; color: #8fdcc6; line-height: 16px; }
+.mp-steps .done u { border-color: #8fdcc6; background: #8fdcc6; }
+.mp-steps .done u::after { content: ""; width: 4px; height: 9px; margin-top: -3px; border: solid #0b1a22; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.mp-steps span { margin-left: auto; color: #97a5a4; }
+.mp-steps .done span { color: #8fdcc6; }
+.mp-side ul { list-style: none; margin: 0; padding: 0; }
+.mp-who { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.mp-who > li { padding: 4px 10px; border: 1px solid var(--hair); }
+.mp-old > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; min-height: 52px; margin: 0 -10px; padding: 6px 10px; border-top: 1px solid rgba(185, 138, 78, .16); }
+.mp-old > li:first-child { border-top: 0; }
+.mp-old > li.on { background: var(--picked); box-shadow: inset 2px 0 0 #8fdcc6; }
+.mp-old b { display: block; font: 16px/20px Deckhand, monospace; color: #f7ead0; }
+.mp-old b.big { font: 20px/24px Harbor; }
+.mp-old em { font-style: normal; color: #97a5a4; }
+.mp-old div:last-child { display: flex; gap: 6px; }
+.mp-more { margin-top: 10px; }
+.p-top > .p-draft { flex: none; display: flex; align-items: center; gap: 6px; padding-right: 8px; }
+@media (max-width: 1500px) {
+  /* what's going on with the draft always fits, so what somebody can read somewhere else too makes room */
+  .p-draft .wide, .p-top > .p-sides i { display: none; }
+  .p-top > .p-draft { gap: 0; padding-right: 0; }
+  .around .mp { --side: 460px; }
+  .mp-side > section { padding: 14px 18px 16px; }
+}
+
+.p-draft .wide { white-space: pre; }
+.p-draft .p-btn { gap: 0; }

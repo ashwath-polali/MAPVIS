@@ -1,0 +1,354 @@
+/* the Paint page. the plates, the letters and the gold button come from ui/mapvis.css, and this is only where things are */
+.paint { position: absolute; inset: 0; --panel: 612px; }
+.paint .lake { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.paint .float { position: absolute; inset: 0; transition: transform 1.1s cubic-bezier(.45, 0, .2, 1); }
+.paint .float:is(.wide, .near) { transform: translate(var(--dx), var(--dy)) scale(var(--k)); }
+/* somebody looks at one thing from close by, and then a painted pixel is a square again */
+.paint .float.near { transition-duration: .8s; }
+.paint .near canvas:not(.lake) { image-rendering: pixelated; }
+.paint .near .two > span, .paint .near .two > i::after, .paint .near .two[data-all] > i { display: none; }
+.paint .near .two > i { width: calc(6px / var(--k)); margin-left: calc(-3px / var(--k)); box-shadow: 0 0 0 calc(2px / var(--k)) rgba(11, 26, 34, .8); }
+/* only what's in here gets painted again */
+.paint .frame { position: absolute; pointer-events: none; outline: calc(8px / var(--k)) solid rgba(11, 26, 34, .6); animation: paint-in .3s; }
+.paint .frame::after { content: ""; position: absolute; inset: calc(-6px / var(--k)); border: calc(4px / var(--k)) dashed var(--ink); }
+.paint .sea > img { transition: transform .8s cubic-bezier(.45, 0, .2, 1); }
+.paint .sea:has(.near) > img { transform: scale(1.14); }
+.paint .words { animation: paint-in .3s; }
+@keyframes paint-in { from { opacity: 0; } }
+.paint .two canvas { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; }
+.paint .two { width: calc(var(--w) / 1873 * 100%); cursor: default; --cut: 100%; }
+.paint .two.slides { cursor: ew-resize; }
+.paint .two > i { top: 1%; }
+.paint .two > span { top: 1%; }
+/* at the very edge the word would lie behind the tabs, and there's nothing left of its picture anyway */
+.paint .two[data-left] > .l, .paint .two[data-right] > .r { visibility: hidden; }
+.paint .two:focus-visible { outline: none; }
+.paint .two:focus-visible > i { background: var(--gold); }
+.paint .flat canvas { outline: 3px solid #b98a4e; }
+.paint .two > .name { top: 0; transform: translate(-50%, calc(-100% - 14px)); font: 24px/30px Deckhand; text-shadow: none; padding: 3px 12px 5px; background: var(--ink); color: #2a1b0c; pointer-events: none; }
+.paint .two > .name.in { transform: translate(-50%, 12px); }
+.paint .two > .name.under { transform: translate(-50%, 14px); }
+.paint .two > .name::after { content: ""; position: absolute; left: 50%; top: 100%; width: 16px; height: 12px; margin-left: -8px; background: var(--ink); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.paint .two > .name.in::after { display: none; }
+.paint .two > .name.under::after { top: auto; bottom: 100%; clip-path: polygon(0 100%, 100% 100%, 50% 0); }
+.paint .pinned { position: absolute; z-index: 2; transform: translate(-50%, calc(-100% - 14px)); max-width: 360px; width: max-content; padding: 8px 16px 10px; background: var(--ink); color: #2a1b0c; font: 24px/30px Deckhand; filter: drop-shadow(0 4px 0 rgba(9, 24, 32, .45)); }
+.paint .pinned::after { content: ""; position: absolute; left: 50%; top: 100%; width: 20px; height: 14px; margin-left: -10px; background: inherit; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+
+.paint .tools { top: calc(var(--bar) + 12px); }
+/* there's a lot of air around somebody in their picture */
+.paint .tool .whole-body { transform: translateY(10%) scale(1.2); transform-origin: 50% 90%; }
+.paint .tool .number { height: var(--icon); width: 78px; display: grid; place-items: center; font: 40px/44px Harbor; color: var(--dim); border: 3px dashed rgba(214, 201, 170, .4); }
+.paint .tool.on .number { color: var(--ink); border-color: var(--teal); }
+/* a painting came back and nobody looked at it yet */
+.paint .tool { position: relative; }
+.paint .tool.fresh::after { content: ""; position: absolute; right: -4px; top: 6px; width: 18px; height: 18px; background: var(--gold); border: 3px solid #0b1a22; transform: rotate(45deg); }
+
+/* the question, with the answer right there, and all the words under it */
+.paint .reply { display: block; width: 100%; height: 72px; padding: 0 18px; background: #0b1a22; border: 3px solid var(--ink); outline: none; font: 32px/40px Deckhand; user-select: text; }
+.paint .reply:focus { border-color: var(--teal); }
+.paint .reply::placeholder { color: var(--dim); opacity: .5; }
+.paint .line.warm { color: var(--gold); }
+.paint .line.type { display: block; }
+.paint .words > .pips { height: 13px; gap: 9px; margin: 2px 0 0 3px; }
+.paint .words > .pips s { width: 13px; height: 13px; }
+.paint .words > .pips .done { background: var(--teal); }
+@keyframes paint-new { from { background: rgba(143, 220, 198, .45); } }
+.paint .words { top: calc(var(--bar) + 12px); width: var(--panel); max-height: calc(100vh - var(--bar) - 12px - 104px); display: flex; flex-direction: column; gap: 12px; }
+.paint .words h2 { font: 40px/46px Harbor; }
+/* only the list gives way when there's little room. the question and the field for the answer never do */
+.paint .words > :not(.lines_) { flex: none; }
+/* everything the painter reads, one line for every thing */
+.paint .words.only { background: none; border: 0; padding: 0; pointer-events: none; }
+.paint .words.only .lister { align-self: flex-end; pointer-events: auto; }
+.paint .words.only .lister { background: rgba(11, 26, 34, .84); }
+.paint .words .lister { align-self: flex-start; height: 48px; padding: 0 16px; font: 24px/32px Deckhand; }
+.paint .words .lister::after { content: ""; display: inline-block; width: 14px; height: 10px; margin-left: 12px; background: currentColor; clip-path: polygon(0 0, 50% 60%, 100% 0, 100% 40%, 50% 100%, 0 40%); }
+.paint .words .lister.on::after { transform: scaleY(-1); }
+.paint .words .scan { font: 32px/40px Harbor; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.paint .lines_ { list-style: none; margin: 0; padding: 0; min-height: 96px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #b98a4e transparent; display: flex; flex-direction: column; gap: 4px; }
+.paint .lines_ li { flex: none; position: relative; }
+.paint .lines_ li > button:not(.away_) { width: 100%; height: 44px; padding: 0 14px 2px; display: flex; gap: 12px; align-items: center; text-align: left; background: #0b1a22; border: 2px solid transparent; font: 24px/32px Deckhand; color: var(--ink); overflow: hidden; }
+.paint .lines_ b, .paint .lines_ span { font: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.paint .lines_ b { flex: 0 1 auto; }
+.paint .lines_ span { flex: 1 1 0; min-width: 0; color: var(--dim); }
+.paint .lines_ li > button:not(:disabled):hover { border-color: var(--ink); }
+.paint .lines_ .must { box-shadow: inset 6px 0 0 var(--gold); }
+.paint .lines_ .new { animation: paint-new 1.8s; }
+.paint .lines_ .more { color: var(--teal); }
+.paint .lines_ .more::before { content: "+"; font: 32px/32px Harbor; margin-top: -4px; }
+.paint .lines_ .open { border: 2px solid var(--ink); background: #0b1a22; display: flex; align-items: flex-start; }
+.paint .lines_ textarea { flex: 1; min-width: 0; min-height: 44px; padding: 5px 0 5px 12px; border: 0; outline: none; resize: none; overflow: hidden; background: none; color: var(--ink); font: 24px/32px Deckhand; user-select: text; }
+.paint .lines_ textarea::selection { background: rgba(143, 220, 198, .45); }
+.paint .lines_ .away_ { flex: none; width: 40px; height: 40px; position: relative; }
+.paint .lines_ .away_::before { content: ""; position: absolute; inset: 12px; background: var(--dim); clip-path: polygon(18% 0, 50% 32%, 82% 0, 100% 18%, 68% 50%, 100% 82%, 82% 100%, 50% 68%, 18% 100%, 0 82%, 32% 50%, 0 18%); }
+.paint .lines_ .away_:hover::before { background: var(--ink); }
+.paint textarea::placeholder { color: var(--dim); opacity: .6; }
+.paint .words > textarea { height: 130px; resize: none; background: #0b1a22; color: var(--ink); border: 3px solid var(--ink); outline: none; user-select: text; }
+.paint .line { display: flex; align-items: center; gap: 14px; min-height: 40px; text-align: left; font: 24px/32px Deckhand; }
+.paint .line > i { flex: none; width: 14px; height: 14px; background: var(--teal); transform: rotate(45deg); margin-left: 3px; }
+.paint .line.must > i { background: var(--gold); }
+.paint button.line:hover { color: #fff; }
+/* what the painter gets wrong, and the thing it's about has the light */
+.paint .found { gap: 6px; }
+.paint .found .line { font: 32px/40px Deckhand; padding: 9px 12px 11px 6px; align-items: flex-start; }
+.paint .found .line > i { margin-top: 13px; }
+.paint .found .line.on { background: rgba(247, 234, 208, .12); }
+.paint .said { font: 24px/32px Deckhand; background: var(--ink); color: #2a1b0c; padding: 8px 16px 10px; }
+.paint .said b { color: #1f5a4c; font: 24px/32px Harbor; margin-right: 6px; }
+.paint .said.good { background: var(--teal); }
+.paint .said.good b { color: #0f3b33; }
+
+/* the money, as a part of what's left */
+.paint .money { height: 72px; flex: none; white-space: nowrap; display: flex; align-items: center; gap: 18px; }
+.paint .money .bar { margin: 0; width: 230px; display: flex; }
+.paint .money .bar i { flex: none; }
+.paint .money u { height: 100%; background: var(--gold); flex: none; }
+.paint .money u.poor { background: var(--alarm); }
+
+.paint .olds_ { display: flex; gap: 8px; }
+/* over the buttons, so the end of the line stays free */
+.paint .olds_.side { position: absolute; right: 0; bottom: calc(100% + 14px); flex-wrap: wrap; justify-content: flex-end; max-width: 264px; }
+.paint .olds_ .pickone { width: 124px; height: 84px; background: rgba(11, 26, 34, .84); }
+.paint .olds_ img { max-width: 104px; max-height: 64px; }
+/* there's a painting behind it, and through half a button nobody can read anything */
+
+/* the flat drawing of the place */
+.paint .board { position: relative; outline: 3px solid #b98a4e; cursor: crosshair; touch-action: none; }
+.paint .board.still { cursor: default; pointer-events: none; }
+.paint .board canvas { display: block; width: 100%; height: 100%; }
+.paint .brushes { position: absolute; left: 0; right: 0; bottom: calc(100% + 14px); display: flex; gap: 6px; }
+.paint .brushes > button { flex: 1 1 0; height: 50px; border: 3px solid rgba(11, 26, 34, .8); }
+.paint .brushes > :hover:not(:disabled) { border-color: var(--ink); }
+.paint .brushes > .on_ { border-color: var(--ink); outline: 3px solid #0b1a22; z-index: 1; }
+.paint .brushes > .form { flex: none; width: 62px; background: rgba(11, 26, 34, .84); display: grid; place-items: center; }
+.paint .form i { width: 28px; height: 24px; background: var(--ink); }
+.paint .form.f-round i { border-radius: 50%; width: 30px; }
+.paint .form.f-round { margin-right: 10px; }
+.paint .under_ { position: absolute; left: 0; right: 0; top: calc(100% + 12px); display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
+.paint .under_ > * { flex: none; }
+.paint .under_ .reply { flex: 1 1 0; min-width: 0; height: 56px; font: 24px/32px Deckhand; }
+.paint .under_ .button { height: 56px; }
+.paint .under_ .back_ { width: 56px; height: 56px; display: grid; place-items: center; padding: 0; }
+.paint .under_ .back_ svg { width: 28px; height: 28px; }
+.paint .under_ p { flex: 1; font: 24px/32px Deckhand; text-shadow: 0 0 12px #0b1a22, 0 2px 0 #0b1a22; }
+.paint .picked { position: absolute; border: 3px solid var(--ink); outline: 2px solid #0b1a22; pointer-events: none; }
+.paint .picked.soft { border-style: dashed; animation: paint-wait 1s ease-in-out infinite alternate; }
+.paint .picked u { position: absolute; width: 18px; height: 18px; margin: -9px; background: var(--ink); border: 3px solid #0b1a22; pointer-events: auto; }
+.paint .line_ { position: absolute; left: 0; right: 0; height: 16px; margin-top: -8px; cursor: ns-resize; }
+.paint .tag { position: absolute; transform: translate(-50%, calc(-100% - 12px)); font: 24px/30px Deckhand; padding: 3px 12px 5px; background: var(--ink); color: #2a1b0c; pointer-events: none; white-space: nowrap; z-index: 2; }
+.paint .tag.edge { transform: translate(0, calc(-100% - 12px)); }
+
+/* the look at it next to a finished one */
+.paint .full { position: absolute; left: 50%; right: 0; padding-right: calc(2 / 1873 * 100%); top: calc(var(--bar) + 20px); text-align: center; font: 40px/48px Harbor; text-shadow: 0 0 18px #0b1a22, 0 3px 0 #0b1a22; pointer-events: none; }
+/* over the middle of what's under it, which isn't the middle of the window */
+.paint .sea:has(.wide) ~ .full.near { left: calc(147 / 1873 * 100%); }
+.paint .full.near { left: 0; padding: 0; display: grid; justify-items: center; gap: 14px; }
+.paint .full.near .pips { height: 13px; gap: 9px; }
+.paint .full.near .pips s { width: 13px; height: 13px; box-shadow: 0 0 0 3px #0b1a22; }
+.paint .full.near .pips .done { background: var(--teal); }
+.paint .next .mine { cursor: default; }
+.paint .next .two > i { top: 1%; bottom: 13%; }
+.paint .next .two > span { top: 1%; }
+.paint .next .two > :is(i, span) { opacity: 0; transition: opacity .4s; }
+.paint .next .both > :is(i, span) { opacity: 1; }
+.paint .next .told { top: 91%; font: 32px/40px Harbor; }
+.paint .next .told span { font: 24px/32px Deckhand; margin-left: 8px; }
+
+/* everything that isn't an island */
+.paint .middle { position: absolute; left: calc(702 / 1873 * 100%); top: 50%; transform: translate(-50%, -50%); width: calc(1000 / 1873 * 100%); height: 78%; display: flex; align-items: center; justify-content: center; gap: 26px; }
+.paint .middle { transition: left .9s cubic-bezier(.45, 0, .2, 1); }
+.paint .tray.wide .middle { left: calc(1010 / 1873 * 100%); }
+.paint .things { display: grid; grid-template-columns: repeat(var(--cols), auto); height: auto; gap: 26px 20px; }
+.paint .thing { position: relative; width: 184px; display: grid; justify-items: center; align-content: end; gap: 8px; }
+.paint .thing:disabled { opacity: 1; }
+.paint .thing > i, .paint i.cup, .paint .person i { display: block; border: 3px dashed rgba(247, 234, 208, .45); }
+.paint .thing > i { width: 132px; height: 132px; }
+.paint .thing img { height: 146px; width: auto; max-width: 184px; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 6px 0 rgba(9, 24, 32, .35)); }
+.paint .thing:hover:not(:disabled) img { filter: drop-shadow(0 6px 0 rgba(9, 24, 32, .35)) brightness(1.12); }
+.paint .thing b { font: 24px/28px Deckhand; background: rgba(11, 26, 34, .84); padding: 1px 10px 3px; text-align: center; }
+.paint .thing b span { margin-left: 10px; color: var(--teal); }
+.paint .pips { display: flex; gap: 7px; height: 9px; }
+.paint .pips s { width: 9px; height: 9px; background: rgba(247, 234, 208, .4); transform: rotate(45deg); }
+.paint .pips .now { background: var(--ink); }
+.paint .small { gap: 16px 12px; }
+.paint .small .thing { width: 112px; gap: 5px; }
+.paint .small .thing img { height: 84px; max-width: 112px; }
+.paint .small .thing > i { width: 76px; height: 76px; }
+.paint .small .thing b { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; visibility: hidden; z-index: 2; }
+.paint .small .thing:hover b { visibility: visible; }
+.paint .there, .paint .sixteen > * { animation: paint-pop .42s cubic-bezier(.2, 1.5, .4, 1) backwards; }
+@keyframes paint-pop { from { transform: scale(0); } }
+.paint .soon > i, .paint i.soon, .paint .person.soon i, .paint .soon .door { animation: paint-wait 1.6s ease-in-out infinite alternate; }
+@keyframes paint-wait { to { background: rgba(255, 238, 200, .34); border-color: #fff0cd; } }
+
+/* what the things do. each one has its moves under it, and it does the finished ones all the time */
+.paint .movers { display: grid; grid-template-columns: repeat(var(--cols), auto); height: auto; gap: 34px 22px; align-items: start; }
+.paint .mover { width: calc(var(--one) + 24px); padding: 14px 12px 12px; display: grid; justify-items: center; gap: 8px; border: 3px solid transparent; }
+.paint .mover.here { border-color: var(--ink); background: rgba(11, 26, 34, .45); }
+.paint .stand { display: grid; justify-items: center; gap: 10px; width: 100%; }
+.paint .stands { position: relative; display: flex; align-items: flex-end; justify-content: center; width: 100%; filter: drop-shadow(0 6px 0 rgba(9, 24, 32, .35)); }
+.paint .stands > i:not(.film) { width: 76px; height: 76px; border: 3px dashed rgba(247, 234, 208, .45); }
+.paint .film { display: block; image-rendering: pixelated; background-repeat: no-repeat; }
+.paint .stands .film { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); }
+.paint .stand b { font: 24px/28px Deckhand; background: rgba(11, 26, 34, .84); padding: 1px 10px 3px; text-align: center; }
+.paint .stand:hover .stands { filter: drop-shadow(0 6px 0 rgba(9, 24, 32, .35)) brightness(1.12); }
+.paint .does { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 2px 10px 4px; background: rgba(11, 26, 34, .84); border: 3px solid transparent; font: 24px/28px Deckhand; text-align: left; overflow-wrap: anywhere; }
+.paint .does:hover { border-color: rgba(247, 234, 208, .5); }
+.paint .does.now { border-color: var(--teal); }
+.paint .does i { flex: none; width: 13px; height: 13px; border: 3px solid var(--dim); transform: rotate(45deg); }
+.paint .does.s-kept i { background: var(--teal); border-color: var(--teal); }
+.paint .does.s-here i { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 0 3px #0b1a22, 0 0 0 5px var(--gold); }
+.paint .does.s-painting i { animation: paint-wait .8s ease-in-out infinite alternate; }
+.paint .little { gap: 18px 10px; }
+.paint .little .mover { padding: 8px 4px 6px; width: calc(var(--one) + 14px); }
+/* how a move ends */
+.paint .ends { display: flex; gap: 10px; }
+.paint .ends .button { flex: 1 1 0; padding: 0 4px; }
+/* one try from close by, and all of its pictures under it */
+.paint .watch { height: 86%; gap: 22px; }
+.paint .two_ { display: flex; align-items: flex-end; gap: 70px; filter: drop-shadow(0 8px 0 rgba(9, 24, 32, .35)); }
+.paint .two_ span { position: relative; display: block; }
+.paint .two_ figure { margin: 0; display: grid; justify-items: center; gap: 10px; }
+.paint .two_ figcaption { font: 24px/30px Deckhand; background: rgba(11, 26, 34, .84); padding: 1px 12px 3px; }
+.paint .all_ { display: flex; gap: 4px; background: rgba(11, 26, 34, .84); border: 3px solid #b98a4e; padding: 6px; }
+.paint .all_ .one { display: grid; justify-items: center; align-content: end; border: 3px solid transparent; min-width: 44px; }
+.paint .all_ .one b { font: 24px/28px Deckhand; height: 28px; color: var(--dim); }
+.paint .all_ .one:hover:not(:disabled) { border-color: rgba(247, 234, 208, .6); }
+.paint .all_ .now { background: rgba(143, 220, 198, .28); }
+.paint .all_ .now b { color: var(--ink); }
+.paint .all_ .out img { opacity: .22; }
+.paint .watch .line { min-height: 32px; background: rgba(11, 26, 34, .84); padding: 2px 14px 4px; }
+
+.paint .person { display: grid; justify-items: center; gap: 26px; }
+.paint .person .big { width: 480px; height: 480px; object-fit: contain; object-position: 50% 100%; }
+.paint .ways { display: flex; gap: 4px; }
+/* a figure somebody drew as a flat block comes back as a flat block, so the painter only hears about it */
+.paint .ghost { position: absolute; display: grid; place-items: center; overflow: hidden; pointer-events: none; border: 3px dashed var(--ink); background: rgba(11, 26, 34, .4); }
+.paint .ghost span { font: 24px/28px Deckhand; text-align: center; background: rgba(11, 26, 34, .84); padding: 1px 8px 3px; }
+/* the skin somebody can have */
+.paint .skins { display: flex; gap: 10px; }
+.paint .skins button { width: 48px; height: 48px; border: 3px solid #0b1a22; box-shadow: 0 0 0 3px #b98a4e; }
+.paint .skins button:hover { box-shadow: 0 0 0 3px var(--ink); }
+.paint .skins .now { box-shadow: 0 0 0 3px #0b1a22, 0 0 0 7px var(--ink); }
+.paint .faces { display: flex; gap: 26px; }
+.paint .ways > * { width: 96px; height: 96px; }
+.paint .ways > * > :is(img, i) { width: 100%; height: 100%; }
+.paint .way { position: relative; border: 3px solid transparent; }
+.paint .way:is(:hover, .now) { border-color: rgba(247, 234, 208, .6); }
+.paint .way b { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); font: 24px/28px Deckhand; background: rgba(11, 26, 34, .84); padding: 0 8px 3px; white-space: nowrap; z-index: 1; }
+.paint .way b:empty { display: none; }
+.paint .ways:has(.way) { margin-bottom: 24px; }
+.paint .person .line { background: rgba(11, 26, 34, .84); padding: 2px 14px 4px; }
+.paint img.face { width: 320px; }
+.paint .pickone { border: 4px solid transparent; padding: 6px; display: grid; place-items: center; }
+.paint .pickone:hover { border-color: rgba(247, 234, 208, .5); }
+.paint .pickone.pick { border-color: var(--ink); background: rgba(143, 220, 198, .2); }
+
+.paint .col { flex-direction: column; }
+/* the sentence over it needs its own room */
+.paint .middle.cover_ { top: 53.5%; gap: 18px; }
+.paint .screen { position: relative; width: 800px; aspect-ratio: 688 / 384; border: 3px solid #b98a4e; background: rgba(11, 26, 34, .5); overflow: hidden; }
+.paint .screen span { position: absolute; top: 0; bottom: 0; width: 50%; overflow: hidden; }
+.paint .screen .l { left: 0; animation: paint-left 3.6s .2s both cubic-bezier(.5, 0, .3, 1); }
+.paint .screen .r { right: 0; animation: paint-right 3.6s .2s both cubic-bezier(.5, 0, .3, 1); }
+.paint .screen img { position: absolute; top: 0; height: 100%; width: 200%; max-width: none; image-rendering: pixelated; }
+.paint .screen .r img { right: 0; }
+/* a kept half has 16 pixels more at its side and 8 at the top and the bottom, and the game hardly ever shows them */
+.paint .screen .half img { width: calc(360 / 344 * 100%); height: calc(400 / 384 * 100%); top: calc(-8 / 384 * 100%); }
+.paint .screen .l.half img { left: auto; right: 0; }
+.paint .screen .r.half img { left: 0; right: auto; }
+@keyframes paint-left { from { transform: translateX(-101%); } 22% { transform: none; } }
+@keyframes paint-right { from { transform: translateX(101%); } 22% { transform: none; } }
+.paint .screen .behind { left: 0; top: 4%; width: 100%; height: 90%; object-fit: contain; }
+.paint .screen:has(.door) { background: url(/look/sea.webp) 40% 30% / 1500px auto; }
+/* it opens right there, so nothing important should lie on that line */
+.paint .screen::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: repeating-linear-gradient(rgba(247, 234, 208, .75) 0 14px, transparent 14px 28px); }
+.paint .screen:has(.door)::after { display: none; }
+.paint .door { background: rgba(11, 26, 34, .92); border: 3px dashed rgba(247, 234, 208, .45); }
+.paint .screen .l.door { animation: paint-shut-l 7s infinite ease-in-out; }
+.paint .screen .r.door { animation: paint-shut-r 7s infinite ease-in-out; }
+@keyframes paint-shut-l { 0%, 12%, 100% { transform: none; } 34%, 78% { transform: translateX(-97%); } }
+@keyframes paint-shut-r { 0%, 12%, 100% { transform: none; } 34%, 78% { transform: translateX(97%); } }
+.paint .tries { display: flex; gap: 14px; }
+.paint .tries img { width: 240px; }
+
+.paint .sixteen { display: grid; grid-template-columns: repeat(8, 1fr); width: calc(1520 / 1873 * 100%); height: auto; gap: 26px 10px; }
+.paint .sixteen .pickone { height: 250px; }
+.paint .sixteen img { height: auto; width: calc(var(--k) * 4px); max-width: 100%; max-height: 230px; object-fit: contain; }
+.paint .sixteen .big { opacity: .35; }
+/* all the tries of one thing, and a trophy the way it stands on the shelf */
+.paint .tries_ { display: grid; width: auto; height: auto; gap: 14px; justify-content: center; }
+.paint .tries_ > * { animation: paint-pop .3s cubic-bezier(.2, 1.4, .4, 1) backwards; }
+.paint .pickone { position: relative; }
+.paint .tiny { position: absolute; right: 6px; bottom: 4px; height: 26px; }
+.paint .sixteen .tiny img { height: 26px; width: auto; max-width: 40px; opacity: 1; image-rendering: auto; }
+.paint .cup { width: 200px; height: 260px; object-fit: contain; }
+.paint .gifts_ { gap: 26px; }
+.paint .gifts { display: flex; gap: 8px; }
+.paint .gifts .thing { width: 164px; height: 236px; padding: 10px 0; gap: 14px; }
+.paint .gifts img { width: calc(var(--k) * 3px); height: auto; }
+.paint .gifts_ .line { background: rgba(11, 26, 34, .84); padding: 2px 14px 4px; }
+
+@media (max-height: 760px) {
+  .paint { --panel: 432px; }
+  .paint .words { max-height: calc(100vh - var(--bar) - 10px - 76px); gap: 8px; }
+  .paint .words h2 { font: 32px/38px Harbor; }
+  .paint .reply { height: 56px; padding: 0 12px; font: 24px/32px Deckhand; }
+  .paint .lines_ { min-height: 80px; }
+  .paint .lines_ li > button:not(.away_) { height: 38px; padding: 0 10px 2px; }
+  .paint .words .lister { height: 42px; padding: 0 12px; }
+  .paint .found .line { font: 24px/32px Deckhand; padding: 6px 8px 8px 4px; }
+  .paint .found .line > i { margin-top: 10px; }
+  .paint .words > textarea { height: 104px; }
+  .paint .tool .number { width: 60px; font: 24px/28px Harbor; }
+  .paint .money { height: 54px; gap: 12px; }
+  .paint .money .bar { width: 130px; height: 22px; }
+  .paint .olds_ .pickone { width: 92px; height: 60px; padding: 3px; }
+  .paint .olds_.side { bottom: calc(100% + 10px); max-width: 200px; }
+  .paint .olds_ img { max-width: 76px; max-height: 46px; }
+  .paint .brushes { gap: 4px; bottom: calc(100% + 8px); }
+  .paint .brushes > button { height: 36px; }
+  .paint .brushes > .form { width: 44px; }
+  .paint .form i { width: 20px; height: 17px; }
+  .paint .form.f-round i { width: 21px; }
+  .paint .under_ { top: calc(100% + 6px); }
+  .paint .under_ .reply, .paint .under_ .button { height: 38px; }
+  .paint .under_ .back_ { width: 44px; height: 38px; }
+  .paint .under_ .back_ svg { width: 22px; height: 22px; }
+  .paint .full { font: 32px/40px Harbor; top: calc(var(--bar) + 10px); }
+  .paint .next .told { font: 24px/32px Harbor; top: 89%; }
+  .paint .person { gap: 12px; }
+  .paint .person .big { width: 320px; height: 320px; }
+  .paint .ways > * { width: 72px; height: 72px; }
+  .paint .middle.cover_ { gap: 12px; }
+  .paint .screen { width: 560px; }
+  .paint .tries img { width: 160px; }
+  .paint .sixteen { gap: 14px 6px; }
+  .paint .sixteen .pickone { height: 180px; }
+  .paint .sixteen img { width: calc(var(--k) * 3px); max-height: 164px; }
+  .paint .gifts .thing { width: 124px; height: 172px; }
+  .paint .gifts img { width: calc(var(--k) * 2px); }
+  .paint .things { gap: 14px 10px; }
+  .paint .movers { gap: 16px 8px; }
+  .paint .mover { padding: 8px 6px 6px; gap: 5px; width: calc(var(--one) + 14px); }
+  .paint .ends { gap: 8px; }
+  .paint .ends .button { height: 48px; border-width: 6px 4px; padding: 0 2px; }
+  .paint .watch { gap: 12px; }
+  .paint .two_ { gap: 40px; }
+  .paint .thing { width: 138px; }
+  .paint .thing img { height: 96px; max-width: 138px; }
+  .paint .thing > i { width: 88px; height: 88px; }
+  .paint .small .thing { width: 82px; }
+  .paint .small .thing img { height: 60px; max-width: 82px; }
+  .paint .small .thing > i { width: 56px; height: 56px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .paint *, .paint *::before, .paint *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; }
+}
+
+/* the painting behind the window of a cover, and somebody pulls it around */
+.paint .cuts .screen { width: min(1240px, calc((100vh - 214px) * 688 / 384)); }
+.paint .cuts .screen::after { opacity: .6; pointer-events: none; }
+.paint .cuts canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; cursor: grab; touch-action: none; outline: none; }
+.paint .cuts canvas:active { cursor: grabbing; }
+.paint .cuts canvas:focus-visible { box-shadow: inset 0 0 0 4px var(--ink); }

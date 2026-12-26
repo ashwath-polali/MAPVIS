@@ -1,0 +1,38 @@
+/* what's still missing, on every page of an island */
+.up-next .list { position: absolute; right: 0; top: calc(100% + 8px); width: max-content; min-width: 380px; max-width: 620px; display: grid; gap: 2px; z-index: 12; font-size: 24px; line-height: 32px; max-height: calc(100vh - var(--bar) - 132px); overflow-y: auto; scrollbar-color: #b98a4e transparent; scrollbar-width: thin; }
+.list > * { display: flex; align-items: center; gap: 16px; text-align: left; min-height: 40px; padding: 2px 6px; }
+.list > button:hover, .list > button:focus-visible { background: var(--ink); color: #2a1b0c; outline: none; }
+.list .there { color: var(--dim); }
+.list i { position: relative; flex: none; width: 24px; height: 24px; border: 3px solid var(--dim); background: #0b1a22; }
+.list i.ok { border-color: var(--teal); background: var(--teal); }
+.list i.ok::after { content: ""; position: absolute; left: 5px; top: 0; width: 5px; height: 11px; border: solid #0b1a22; border-width: 0 4px 4px 0; transform: rotate(45deg); }
+.list i.soon::before { content: ""; position: absolute; inset: 0; background: var(--teal); animation: missing-beat 1s ease-in-out infinite; }
+.list > .wrong { display: flex; color: var(--alarm); }
+.list i.no { border-color: var(--alarm); }
+.list i.no::before, .list i.no::after { content: ""; position: absolute; left: 1px; top: 7px; width: 16px; height: 4px; background: var(--alarm); transform: rotate(45deg); }
+.list i.no::after { transform: rotate(-45deg); }
+.list i.py { border-color: transparent; background: none; }
+.list i.py::after { content: ""; position: absolute; left: -2px; top: 2px; width: 22px; height: 14px; border: solid var(--dim); border-width: 3px 0; }
+/* the gold button at the bottom stays free */
+@media (max-height: 760px) { .up-next .list { min-width: 300px; max-width: 540px; gap: 0; padding-block: 6px; max-height: calc(100vh - 146px); } .list > * { min-height: 32px; padding-block: 0; } }
+@keyframes missing-beat { 0%, 100% { opacity: .1; } 50% { opacity: .75; } }
+
+/* the card that says where the game gets written */
+.types { justify-self: stretch; display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 12px 16px; font-size: 24px; line-height: 32px; }
+.types-more button { font: inherit; color: var(--teal); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; padding: 0; cursor: pointer; }
+.types-more button:hover { color: #fff; }
+.types pre { margin: 0; padding: 10px 16px; background: #0b1a22; font: 24px/36px Deckhand, monospace; color: #f3b987; }
+@media (max-height: 760px) { .rights .plate { height: 48px; } }
+
+/* small and by page, like every other list. the word in front is the page a line leads to */
+.p-bar .up-next .panel.list, .up-next .panel.list { min-width: 320px; max-width: 460px; padding: 6px; gap: 0; background: #14212a; border: 1px solid rgba(185, 138, 78, .5); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); font: 16px/20px Deckhand; }
+.up-next .panel.list > * { width: 100%; min-height: 28px; padding: 4px 8px; gap: 8px; font: 16px/20px Deckhand; white-space: normal; }
+.up-next .panel.list > button:hover, .up-next .panel.list > button:focus-visible { background: rgba(143, 220, 198, .16); color: #f7ead0; }
+.up-next .panel.list u { flex: none; width: 50px; text-decoration: none; color: #d6c9aa; opacity: .6; }
+.up-next .panel.list i { width: 14px; height: 14px; border-width: 1px; }
+.up-next .panel.list i.ok::after { left: 4px; top: 1px; width: 3px; height: 7px; border-width: 0 2px 2px 0; }
+.up-next .panel.list i:is(.no)::before, .up-next .panel.list i.no::after { left: 1px; top: 5px; width: 10px; height: 2px; }
+.up-next .panel.list i.py::after { left: 0; top: 2px; width: 12px; height: 8px; border-width: 2px 0; }
+/* it's how far the island is, and not what somebody did wrong */
+.up-next .so-far { display: inline-block; width: 48px; height: 6px; margin-left: 8px; background: #0b1a22; }
+.up-next .so-far > i { display: block; height: 100%; background: #8fdcc6; }

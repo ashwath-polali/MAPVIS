@@ -1,0 +1,146 @@
+/* the first page of an island: a question on the left, and on the right how a finished island answered it.
+   letters lie right on the water here, so there's a soft shadow under them and no window */
+.idea { position: absolute; inset: 0; --left: 72px; --wide: 720px; --shadow: 0 3px 0 rgba(11, 26, 34, .85), 0 0 16px rgba(11, 26, 34, .8); }
+
+/* the ocean */
+.idea .voyage { position: absolute; inset: 0; opacity: 0; transition: opacity .35s; }
+.idea .voyage[data-there] { opacity: 1; }
+.idea .voyage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.idea .voyage::after, .idea .voyage::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: opacity .5s; background: linear-gradient(90deg, rgba(11, 26, 34, .9) 0, rgba(11, 26, 34, .84) 27%, rgba(11, 26, 34, .4) 42%, rgba(11, 26, 34, 0) 55%); }
+.idea .voyage::before { opacity: 0; background: radial-gradient(43% 47% at 50% 54%, rgba(11, 26, 34, .88) 0, rgba(11, 26, 34, .82) 66%, rgba(11, 26, 34, 0) 100%); }
+.idea.on-all .voyage::after { opacity: 0; }
+.idea.on-all .voyage::before { opacity: 1; }
+.idea .pin { position: absolute; z-index: 2; left: calc((var(--ox) + var(--x) * var(--z)) * 1px); top: calc((var(--oy) + var(--y) * var(--z)) * 1px); width: 0; height: 0; opacity: 0; }
+.idea .voyage[data-still] .pin { opacity: 1; transition: opacity .22s; }
+.idea .pin > * { position: absolute; transform: translateX(-50%); width: max-content; text-align: center; }
+.idea .isle-name b { font: 24px/30px Harbor; text-shadow: var(--shadow); }
+/* the name stays inside of the dashes, on two lines if it has to */
+.idea .this-one b { transform: translate(-50%, -50%); max-width: 230px; font: 40px/44px Harbor; text-shadow: var(--shadow); overflow-wrap: anywhere; }
+.idea .this-one .long { max-width: 250px; font: 32px/34px Harbor; }
+
+/* what a finished island said */
+.idea .says > div { transform: translate(-50%, -100%); bottom: auto; margin-top: -22px; background: var(--ink); color: #2a1b0c; padding: 10px 22px 14px; text-align: left; white-space: pre-line; }
+.idea .says > div::after { content: ""; position: absolute; left: 50%; top: calc(100% - 1px); width: 26px; height: 24px; margin-left: -13px; background: var(--ink); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.idea .says b { display: block; font: 24px/32px Harbor; opacity: .72; }
+.idea .says small { display: block; font-size: 24px; line-height: 30px; margin-top: 4px; opacity: .78; }
+
+/* the question */
+.idea .asking { position: absolute; z-index: 2; left: var(--left); top: calc(var(--bar) + 104px); width: var(--wide); }
+.idea .beads { position: relative; display: flex; align-items: center; gap: 6px; margin: 0 0 26px -10px; height: 40px; }
+.idea .bead { width: 40px; height: 40px; display: grid; place-items: center; }
+.idea .bead i { width: 16px; height: 16px; border: 3px solid var(--dim); transform: rotate(45deg); }
+.idea .bead.full i { background: var(--dim); }
+.idea .bead:hover i { border-color: #fff; }
+.idea .bead[aria-current] i { width: 24px; height: 24px; border-color: var(--teal); }
+.idea .bead[aria-current].full i { background: var(--teal); }
+.idea .chevron { position: absolute; right: 100%; width: 40px; height: 40px; display: grid; place-items: center; }
+.idea .chevron::before { content: ""; width: 15px; height: 25px; background: var(--ink); clip-path: polygon(100% 0, 100% 27%, 45% 50%, 100% 73%, 100% 100%, 0 50%); }
+.idea .chevron:disabled { visibility: hidden; }
+.idea .chevron:hover::before { background: #fff; }
+.idea .asking h1 { font: 64px/68px Harbor; text-shadow: var(--shadow); margin: 0 -40px 14px -2px; text-wrap: balance; }
+.idea .help { color: var(--dim); text-shadow: var(--shadow); margin-bottom: 26px; }
+.idea .line { display: block; width: 100%; min-height: 72px; resize: none; overflow: hidden; margin: 0 0 14px; padding: 13px 18px; font: inherit; color: var(--ink); background: #0b1a22; border: 3px solid #b98a4e; border-radius: 0; outline: none; caret-color: var(--teal); }
+.idea .line:focus { border-color: var(--ink); }
+.idea .line::placeholder { color: var(--dim); opacity: .72; }
+.idea .nudge { position: relative; width: fit-content; max-width: 100%; text-wrap: balance; margin: 2px 0 18px; padding: 8px 18px 10px; background: var(--ink); color: #2a1b0c; animation: idea-nudge .22s; }
+.idea .nudge::before { content: ""; position: absolute; left: 26px; bottom: calc(100% - 1px); width: 24px; height: 15px; background: var(--ink); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+@keyframes idea-nudge { from { opacity: 0; transform: translateY(-8px); } }
+
+/* the true things. the ones that are done are lines of text */
+.idea ul { list-style: none; margin: 0; padding: 0; }
+.idea .told { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; width: 100%; margin-bottom: 4px; text-align: left; font-size: 24px; line-height: 32px; padding: 3px 18px 7px; background: rgba(11, 26, 34, .84); }
+.idea .told :is(span, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 24px; }
+.idea .told small { flex: none; max-width: 38%; color: var(--dim); }
+.idea .told:hover span { color: #fff; }
+.idea li + .open { margin-top: 12px; }
+/* somebody who knows a lot needs the room */
+.idea .many-rows h1 { font: 40px/44px Harbor; }
+.idea .many-rows .help { display: none; }
+
+/* did they say yes */
+.idea .checks { display: flex; flex-wrap: wrap; gap: 14px 40px; margin: 8px 0 16px; }
+.idea .check { display: flex; align-items: center; gap: 16px; text-shadow: var(--shadow); height: 48px; }
+.idea .check i { position: relative; width: 36px; height: 36px; background: #0b1a22; border: 3px solid var(--ink); }
+.idea .check[aria-checked=true] i::after { content: ""; position: absolute; inset: 5px; background: var(--teal); }
+.idea .check:hover i { border-color: #fff; }
+
+.idea .another { position: absolute; z-index: 2; left: 69%; bottom: var(--edge); transform: translateX(-50%); }
+.idea .next { z-index: 2; min-width: 150px; }
+.idea .next:not(.go) { height: 72px; font: 32px/40px Harbor; }
+
+/* read back. the numbers are for somebody who wrote little, and data-size makes all of it smaller */
+.idea .room { position: absolute; z-index: 2; left: 0; right: 0; top: calc(var(--bar) + 24px); bottom: 38px; display: grid; align-items: center; pointer-events: none; }
+.idea .room[data-long] { bottom: calc(var(--edge) + 80px); align-items: start; overflow-y: auto; pointer-events: auto; scrollbar-width: thin; scrollbar-color: #b98a4e transparent; mask: linear-gradient(#000 calc(100% - 40px), transparent); }
+.idea [data-long] .readback { padding-bottom: 40px; }
+.idea .readback { --big: 112px; --game: 40px; --gap: 28px; display: flex; flex-direction: column; align-items: center; text-align: center; text-shadow: var(--shadow); }
+.idea .readback > *, .idea .readback li > * { pointer-events: auto; }
+.idea .readback button { text-shadow: inherit; }
+.idea .readback button:hover { color: #fff; }
+.idea .r-about b { font: 40px/48px Harbor; color: var(--teal); }
+.idea .r-see { margin: 4px 0 6px; }
+.idea .r-big { max-width: 1160px; }
+.idea .r-big h1 { font: var(--big)/.96 Harbor; text-wrap: balance; }
+.idea .r-game { max-width: 960px; margin-top: calc(var(--gap) * .7); font-size: var(--game); line-height: 1.2; text-wrap: balance; }
+.idea .readback ul { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--gap) * .5) 44px; margin-top: var(--gap); max-width: 1140px; }
+.idea .r-true { display: flex; gap: 14px; max-width: 520px; text-align: left; font-size: 24px; line-height: 30px; }
+.idea .readback small { display: block; font-size: 24px; line-height: 28px; color: var(--dim); }
+.idea .readback .open { color: var(--dim); }
+.idea .readback .asked { color: var(--teal); }
+.idea .ring { flex: none; width: 26px; height: 26px; margin-top: 4px; border: 3px dotted #fff0cd; border-radius: 50%; }
+.idea [data-size="1"] { --big: 96px; }
+.idea [data-size="2"] { --big: 88px; }
+.idea [data-size="3"] { --big: 72px; --gap: 18px; }
+.idea [data-size="4"] { --big: 64px; --game: 32px; --gap: 14px; }
+.idea [data-size="5"] { --big: 56px; --game: 32px; --gap: 12px; }
+.idea [data-size="6"] { --big: 48px; --game: 24px; --gap: 6px; }
+/* then the small lines go on behind the big ones */
+.idea .gap { display: none; }
+.idea :is([data-size="5"], [data-size="6"]) .gap { display: inline; }
+.idea :is([data-size="5"], [data-size="6"]) small { display: inline-block; max-width: 100%; vertical-align: bottom; line-height: inherit; }
+.idea :is([data-size="5"], [data-size="6"]) .looks { display: inline; }
+.idea .pin > .pencil { width: 150px; transform: translate(-2%, -98%); }
+.idea .sent-back { position: absolute; z-index: 3; right: var(--edge); top: calc(var(--bar) + 12px); max-width: 440px; background: var(--ink); color: #2a1b0c; padding: 10px 22px 14px; }
+.idea .sent-back b { font: 24px/32px Harbor; opacity: .72; }
+.idea .idea-say { z-index: 3; left: var(--edge); }
+
+@media (max-height: 760px) {
+  .idea { --left: 48px; --wide: 540px; }
+  .idea .asking { top: calc(var(--bar) + 34px); }
+  .idea .beads { margin-bottom: 14px; height: 32px; gap: 2px; }
+  .idea .bead, .idea .chevron { width: 34px; height: 32px; }
+  .idea .bead i { width: 13px; height: 13px; }
+  .idea .bead[aria-current] i { width: 19px; height: 19px; }
+  .idea .asking h1 { font: 48px/50px Harbor; margin-bottom: 8px; }
+  .idea .help { margin-bottom: 16px; }
+  .idea .line { min-height: 54px; padding: 8px 14px; margin-bottom: 10px; }
+  .idea .nudge { padding: 4px 14px 6px; margin-bottom: 12px; }
+  .idea .says > div { padding: 6px 16px 10px; margin-top: -18px; }
+  .idea .this-one b { font: 32px/34px Harbor; max-width: 165px; }
+  .idea .this-one .long { font: 24px/26px Harbor; max-width: 182px; }
+  .idea .checks { gap: 8px 28px; margin: 4px 0 10px; }
+  .idea .check { height: 40px; gap: 12px; }
+  .idea .check i { width: 28px; height: 28px; }
+  .idea .next:not(.go) { height: 54px; font: 24px/32px Harbor; }
+  .idea .next { min-width: 110px; }
+  .idea .told { padding: 0 14px 4px; margin-bottom: 3px; }
+  .idea .many-rows h1 { font: 32px/36px Harbor; }
+  .idea .readback { --big: 80px; --game: 32px; --gap: 16px; }
+  .idea .r-about b { font: 32px/38px Harbor; }
+  .idea .r-see { margin: 0 0 2px; }
+  .idea .r-big { max-width: 860px; }
+  .idea .r-game { max-width: 760px; }
+  .idea .readback ul { gap: calc(var(--gap) * .3) 30px; max-width: 880px; }
+  .idea .r-true { max-width: 410px; }
+  .idea .ring { width: 22px; height: 22px; }
+  .idea [data-size="1"] { --big: 72px; }
+  .idea [data-size="2"] { --big: 64px; }
+  .idea [data-size="3"] { --big: 56px; --gap: 14px; }
+  .idea [data-size="4"] { --big: 48px; --game: 32px; --gap: 12px; }
+  .idea [data-size="5"] { --big: 40px; --game: 24px; --gap: 8px; }
+  .idea [data-size="6"] { --big: 32px; --game: 24px; --gap: 2px; }
+  .idea [data-size="6"] .r-about b { font: 24px/28px Harbor; }
+  .idea [data-size="6"] ul { max-width: 920px; }
+  .idea [data-size="6"] .r-true { max-width: 440px; line-height: 26px; }
+  .idea .pin > .pencil { width: 110px; }
+  .idea .sent-back { max-width: 350px; padding: 6px 16px 10px; }
+}

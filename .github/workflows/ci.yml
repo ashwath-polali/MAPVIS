@@ -1,12 +1,7 @@
-# What a change has to pass before it is merged.
+# What a change has to pass before it gets merged.
 #
-# Deliberately no secrets. Everything here runs on a fresh clone with nothing
-# configured, which is also how a stranger runs the tool the first time, so a
-# green run here means a clone actually works rather than meaning it works on
-# the one laptop that has a database.
-#
-# `npm run verify` is the other half and is not here: it needs a live Postgres
-# and a live bucket and it writes to them. Run that one by hand.
+# There are no secrets in here on purpose. Everything runs on a fresh copy with nothing set up,
+# and that's also how somebody starts MAPVIS the first time.
 
 name: ci
 
@@ -28,11 +23,15 @@ jobs:
 
       - run: npm ci
 
-      - name: types
-        run: npm run typecheck
+      # a style file with half a merge in it still builds, and then a page looks broken
+      - name: no marks from a merge
+        run: "! git grep -nE '^(<{7}|>{7}) ' -- src server tests"
 
-      - name: the checks that need nothing configured
-        run: npm run verify:local
+      - name: types
+        run: npm run check
+
+      - name: tests
+        run: npm test
 
       - name: build
         run: npm run build

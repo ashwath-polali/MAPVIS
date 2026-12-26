@@ -1,0 +1,86 @@
+/* the pages around an island look like the frame on it (pro.css): one thin bar, dark boards with thin lines, small letters, and one gold button.
+   everything in here only counts inside of .around, which is a wrapper without a box of its own */
+.around { display: contents; font: 16px/20px Deckhand, monospace; }
+.around :is(p, span, input, textarea):not(.idea *) { line-height: 20px; }
+.around :is(.plate, .panel) { border: 1px solid var(--hair); border-image: none; background: var(--board); image-rendering: auto; }
+.around .panel { padding: 12px 14px; }
+.around :is(b, b.big, .button, .menu > button, .menu > a):not(.idea *) { font: 16px/20px Deckhand, monospace; text-shadow: none; }
+.around b:not(.idea *) { font-weight: normal; color: #f7ead0; }
+.around .teal { color: #8fdcc6; }
+.around .alarm { color: var(--alarm); }
+.around .button { height: 32px; border: 1px solid var(--hair); border-image: none; background: transparent; padding: 0 12px; image-rendering: auto; }
+.around .button:hover:not(:disabled), .around button.plate:hover, .around a.plate:hover { filter: none; background: var(--soft); border-color: rgba(185, 138, 78, .7); }
+.around .button.go { font: 16px/20px Harbor; background: #f0bd5c; border-color: #f0bd5c; color: #2b1a0b; padding: 0 16px; }
+.around .button.go:hover:not(:disabled) { background: #fbd486; border-color: #fbd486; }
+.around .corner { height: 36px; right: 12px; bottom: 12px; }
+
+/* a map in a window that asks for one */
+.around .map { border: 1px solid var(--hair); }
+.around .map > b { padding: 5px 10px 6px; }
+
+/* before, and the list of all the times */
+.around .p-frame .look { border: 0; }
+.around .p-frame .look img.clear { padding: 24px; object-position: 50% 50%; }
+
+/* waiting */
+.around .lit-up { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--hair); }
+
+/* every form on a page */
+.around .write b { margin-bottom: 4px; color: #d6c9aa; }
+.around .people li { border-top: 1px solid var(--hair); }
+.around .who { padding: 8px 6px; gap: 12px; }
+
+.around .ask { margin-top: 8px; gap: 12px; }
+
+/* things: what's chosen at the left, and the shelves next to it */
+.a-things { display: grid; grid-template-columns: minmax(260px, 380px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.around .a-things :is(.chosen, .shelves) { position: static; width: auto; border: 1px solid var(--hair); background: var(--board); }
+.around .chosen { padding: 18px; gap: 14px; }
+.around .chosen :is(img, canvas) { width: 100%; max-width: 330px; height: 230px; object-fit: contain; }
+.around .chosen .many { justify-content: center; }
+.around .shelves { display: block; overflow: visible; }
+.around .shelf { border: 0; border-bottom: 1px solid var(--hair); background: transparent; padding: 10px 14px; }
+.around .shelf:last-child { border-bottom: 0; }
+.around .shelf .row { flex: none; height: 96px; }
+.around .shelf :is(button, .bring) { width: 104px; border: 1px solid transparent; }
+.around .shelf .pick { border-color: #8fdcc6; background: var(--picked); }
+.around .shelf .bring { width: 128px; flex-direction: column; gap: 6px; color: var(--ink, #f3e3c3); }
+.around .bring i { width: 40px; height: 40px; border: 1px dashed var(--dim); }
+.around .bring i::before, .around .bring i::after { width: 18px; height: 2px; margin: -1px 0 0 -9px; }
+
+/* the ocean of a group */
+.around .isle { gap: 8px; padding: 4px 8px; background: rgba(20, 33, 42, .92); }
+.around .isle > .dim, .around .none { font: 16px/20px Deckhand, monospace; }
+.around .none { padding: 2px 8px; }
+.around .water-name { font: 32px/40px Harbor; }
+.around .say { height: 36px; padding: 0 14px; border: 1px solid var(--hair); }
+
+/* the bar without the menu of an island */
+.around-home .p-name { padding-right: 14px; }
+.around-home .p-name::after { display: none; }
+.around .p-saved b { color: #f7ead0; }
+.p-back:is(button) { background: none; }
+
+/* the old versions and an island that waits for a yes: a picture, and a panel at the right */
+.around .p-frame .old-one { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; padding: 8px 12px; text-align: left; border-bottom: 1px solid rgba(185, 138, 78, .16); }
+.around .old-one em { flex-basis: 100%; font-style: normal; color: #8fdcc6; }
+.around .old-one > :nth-child(2) { color: #d6c9aa; }
+.around .old-one:hover { background: var(--soft); }
+.around .old-one.on { background: var(--picked); box-shadow: inset 2px 0 0 #8fdcc6; }
+.around .old .p-body, .around .rv .p-body { padding: 0; }
+.around .old .p-btn.go { width: 100%; }
+.rv-view { position: absolute; inset: 0; overflow: hidden; }
+.around .rv { background: none; pointer-events: none; --foot: 0px; }
+.around .rv > * { pointer-events: auto; }
+.rv-says { padding: 10px 12px; }
+.rv-note { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid rgba(185, 138, 78, .16); }
+.rv-note button { flex: none; position: relative; width: 20px; height: 20px; opacity: .7; }
+.rv-note button:hover { opacity: 1; }
+.rv-note button::before, .rv-note button::after { content: ""; position: absolute; left: 4px; top: 9px; width: 12px; height: 2px; background: #d6c9aa; transform: rotate(45deg); }
+.rv-note button::after { transform: rotate(-45deg); }
+.rv-view.of-idea { right: 260px; font: var(--say)/var(--saying) Deckhand, monospace; }
+.around .noted { font: 16px/20px Deckhand, monospace; padding: 6px 10px; gap: 8px; }
+.around .noted input { width: 260px; }
+
+/* an empty list of old versions lies on the sea like everything else */
+.around .old > .p-view { background: #1d4049 url(/look/sea.webp) center / cover; }
