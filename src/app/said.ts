@@ -21,6 +21,8 @@ export function toAnswer({ said }: Card): PageName | undefined {
   if (!said || said.since || seen().includes(said.id)) return undefined
   if (said.what === 'game') return 'ocean'
   if (said.what === 'idea') return said.yes ? 'build' : 'idea'
+  // the giant thing gets painted where the island gets built
+  if (said.thing) return 'build'
   // the notes lie on the drawing
   return !said.yes && said.drawing ? 'build' : 'paint'
 }

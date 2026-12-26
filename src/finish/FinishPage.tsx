@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { IslandPage } from '../app/island.ts'
+import { isArea } from './Areas.tsx'
 import { GROUNDS, type Ground } from './brush.ts'
 import { floorOf } from './engine/play.js'
 import { Finish } from './finish.ts'
@@ -7,8 +8,10 @@ import { Far, LOOKS, useBusy } from './going.tsx'
 import { wordFor } from './life.ts'
 import type { Pt } from './stage.ts'
 import { step } from './sounds.ts'
+import { falls, isSmall, NOT_HERE, SMALL } from './small.ts'
 import type { Named } from './worker.ts'
 import { asks, floorOf as walked, sendTo, useErrand, wrongs, type Mark, type Stairs } from './wrong.ts'
+import { drawFeet, footAt } from './feet.ts'
 import { boxOf, type Lamp, type Side } from './movers.ts'
 import { knows, useHint } from '../ui/hint.ts'
 import { Notes, useLast } from './yes.tsx'
@@ -20,17 +23,24 @@ import { across, OnIsland, TIPS, toolFor, TOOL_KEYS, Tools, useWays } from './Bo
 import { onFinish } from '../page/shortcuts.ts'
 
 type Tool = 'walk' | 'floor' | 'ground' | 'alive'
-const WAYS = { alive: ['stop', 'turns', 'wiggles', 'goes', 'water', 'smoke', 'steam', 'fire', 'lamp'], floor: ['floor', 'wall', 'stairs'], ground: [...GROUNDS, 'none'] } as const
-const WORDS: Record<string, string> = { stop: 'On, off', goes: 'Goes along', none: 'Nothing', floor: 'Floor', wall: 'Wall' }
+const WAYS = { alive: ['stop', 'turns', 'wiggles', 'goes', 'water', 'smoke', 'steam', 'fire', 'lamp', ...SMALL], floor: ['floor', 'wall', 'stairs', 'behind', 'front'], ground: [...GROUNDS, 'none'] } as const
+/** the first one of what moves, what glows, the animals, what comes down and what covers him */
+const APART = ['turns', 'water', 'cat', 'leaves', 'behind']
+const WORDS: Record<string, string> = { stop: 'On, off', goes: 'Goes along', none: 'Nothing', floor: 'Floor', wall: 'Wall', behind: 'Walks behind', front: 'In front' }
+/** the two that are about what covers him, and not about where he walks */
+const covers = (way: string) => way === 'behind' || way === 'front'
 /** what somebody does with a tool. every ground gets painted the same way */
 const trick = (tool: Tool, way: string) => (tool === 'ground' && way !== 'none' ? 'ground' : way)
 const word = (w: string) => WORDS[w] ?? w[0].toUpperCase() + w.slice(1)
-const COLORS: Record<string, string> = { wood: '#b5763a', stone: '#a9adb8', grass: '#7fa83f', sand: '#ecd08c', dirt: '#8a5a3c', snow: '#f2f6fa', none: 'transparent', floor: '#8fdcc6', wall: '#f7a58c', stairs: '#f0bd5c' }
+const COLORS: Record<string, string> = { wood: '#b5763a', stone: '#a9adb8', grass: '#7fa83f', sand: '#ecd08c', dirt: '#8a5a3c', snow: '#f2f6fa', none: 'transparent', floor: '#8fdcc6', wall: '#f7a58c', stairs: '#f0bd5c', behind: '#a9b8ff', front: 'transparent' }
 const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))
 const SAYS: Record<string, string> = {
   walk: 'Click somewhere and Thor goes there.', stop: 'Click something that moves.', water: 'Draw along the water.', smoke: 'Click where the smoke comes out.', steam: 'Click what is hot.', fire: 'Click where the fire burns.', lamp: 'Click the lamp.', turns: 'Click what turns, then pull its middle.', wiggles: 'Click what wiggles.', goes: 'Pull something along its way.',
-  floor: 'Paint where Thor can walk.', wall: "Paint where Thor can't go.", stairs: 'Pull over an empty place for new stairs.', ground: 'Click a floor, or paint.', none: 'Paint over it to clear it.',
+  floor: 'Paint where Thor can walk.', wall: "Paint where Thor can't go.", stairs: 'Pull over an empty place for new stairs.', behind: 'Paint what Thor walks behind.', front: 'Paint what never covers Thor.', ground: 'Click a floor, or paint.', none: 'Paint over it to clear it.',
 }
+Object.assign(SAYS, {
+  sparks: 'Click where they fly up.', cat: 'Click where it sits. Pull, and it walks there and back.', bird: 'Click a roof or a branch.', pigeons: 'Click on the ground.', leaves: 'Pull over the place where they fall.', snow: 'Pull over the place where it snows. A click is the whole island.',
+})
 const SIZES = [3, 6, 12]
 const KEYS = onFinish(TOOL_KEYS)
 
@@ -39,7 +49,7 @@ const SIDES: [Side, string][] = [['left', 'On a left wall'], ['right', 'On a rig
 /** what's open next to something on the island: a lamp, or something Thor walks into */
 type Open = { x: number; y: number; lamp?: string; into?: Mark }
 /** what somebody has in his hand of some stairs: one corner, or -1 for all of them */
-type Grip = { name: string; i: number; from: Pt; q: [number, number][]; moves?: boolean }
+type Grip = { name: string; i: number; from: Pt; q: [number, number][]; moves?: boolean; /** it's the foot of something, and no stairs */ foot?: true }
 /** the corner next to here, or all four of the stairs he's in the middle of */
 function gripAt(stairs: Stairs, p: Pt, near: number): Grip | null {
   let best: Grip | null = null
@@ -94,16 +104,20 @@ export default function FinishPage(props: IslandPage) {
   // what's wrong with the floor is marked as long as he has the brush for it in his hand
   const levels = s?.levels, marks = useMemo(() => {
     // the floor of one that's in the game is the game's own
-    if (!it || !s?.levels || tool !== 'floor' || inGame !== false) return []
+    if (!it || !s?.levels || tool !== 'floor' || covers(way) || inGame !== false) return []
     if (busy) return errand?.marks ?? []
     const at = props.map.spots.find((q) => q.kind === 'spawn') ?? it.lands
     return wrongs(it.found.say, props.map.spots, at ? walked(s.levels, s.w, s.h, [at.x, at.y]) : null, it.found.walk, { fine: it.fine, stairs: it.found.stairs }).filter((r) => r.page === 'finish').flatMap((r) => r.marks ?? [])
-  }, [it, it?.found, it?.fine, levels, busy, tool, props.map.spots, errand, inGame])
+  }, [it, it?.found, it?.fine, levels, busy, tool, covers(way), props.map.spots, errand, inGame])
 
   // the floor and the ground are painted on the island while somebody works on them
   const paint = () => {
     if (!it || !s?.colors || it.wrong?.why === 'big') return
-    if (now.current.tool === 'floor') { s.colorFloor(it.block.mask); s.paintAlpha = 1 }
+    if (now.current.tool === 'floor' && covers(now.current.way)) {
+      const on = it.covering, { w } = s
+      s.cover((p) => (on[p] ? [169, 184, 255, on[p - 1] && on[p + 1] && on[p - w] && on[p + w] ? 120 : 255] : null), 1)
+      s.paintAlpha = 1
+    } else if (now.current.tool === 'floor') { s.colorFloor(it.block.mask); s.paintAlpha = 1 }
     else if (now.current.tool === 'ground') {
       const c = GROUNDS.map((g) => rgb(COLORS[g])), { w } = s
       s.cover((p) => { const g = it.ground[p]; if (!g) return null; const edge = it.ground[p - 1] !== g || it.ground[p + 1] !== g || it.ground[p - w] !== g || it.ground[p + w] !== g; return [...c[g - 1], edge ? 255 : 130] }, 1)
@@ -127,7 +141,10 @@ export default function FinishPage(props: IslandPage) {
         })
         if (tool === 'alive' && way === 'stop') for (const n of it.names) {
           const lit = near?.name === n.name, off = it.off.has(n.name), [x0, y0, x1, y1] = n.box
-          if (lit) g.rect(x0 - 2, y0 - 2, x1 - x0 + 4, y1 - y0 + 4).stroke({ width: 1, color: 0x8fdcc6, alpha: 1 })
+          // leaves and snow come down over more than the spot he clicks
+          const over = lit && it.reach(n.name)
+          if (over) g.poly(over.flat()).stroke({ width: 1, color: 0x8fdcc6, alpha: 0.9 })
+          else if (lit) g.rect(x0 - 2, y0 - 2, x1 - x0 + 4, y1 - y0 + 4).stroke({ width: 1, color: 0x8fdcc6, alpha: 1 })
           else g.circle((x0 + x1) / 2, (y0 + y1) / 2, 2.4).fill({ color: off ? 0xf7a58c : 0x8fdcc6, alpha: 0.95 }).stroke({ width: 1, color: 0x0b1a22 })
         }
         // what turns or goes along, with its middle and its line
@@ -144,6 +161,7 @@ export default function FinishPage(props: IslandPage) {
         for (const c of it.coming.values()) c.outline ? g.poly(c.outline.flat()).fill({ color: 0x7fd6e8, alpha: soft }) : g.circle(c.x!, c.y!, 6).fill({ color: 0xf0bd5c, alpha: soft })
         const l = line.current
         if (l && l.length > 1) { g.moveTo(l[0].x, l[0].y); for (const p of l) g.lineTo(p.x, p.y); g.stroke({ width: SIZES[size] * 2, color: 0x7fd6e8, alpha: 0.75, cap: 'round', join: 'round' }) }
+        if (way === 'behind') { const px = s.toPaper(1, 0).x - s.toPaper(0, 0).x; drawFeet(g, it.behind, grip.current ?? (at && footAt(it.behind, at, 11 * px)), px) }
         if (way === 'stairs') {
           const px = s.toPaper(1, 0).x - s.toPaper(0, 0).x, held = grip.current ?? (at && !fresh.current ? gripAt(it.stairs, at, 11 * px) : null)
           for (const [name, q] of Object.entries(it.stairs)) {
@@ -167,7 +185,10 @@ export default function FinishPage(props: IslandPage) {
     if (!it || !s || !el) return
     let from: { x: number; y: number; sx: number; sy: number; pan: boolean; paints: boolean } | null = null, last: Pt | null = null, space = false, first: Pt | null = null, middle = false
     const at = (e: PointerEvent) => s.toPaper(e.clientX, e.clientY)
-    const holds = (p: Pt) => (now.current.way === 'stairs' && now.current.builds ? gripAt(it.stairs, p, 11 * (s.toPaper(1, 0).x - s.toPaper(0, 0).x)) : null)
+    const holds = (p: Pt): Grip | null => {
+      const { way, builds } = now.current, near = 11 * (s.toPaper(1, 0).x - s.toPaper(0, 0).x), foot = way === 'behind' && builds ? footAt(it.behind, p, near) : null
+      return foot ? { ...foot, foot: true } : way === 'stairs' && builds ? gripAt(it.stairs, p, near) : null
+    }
     const closest = (p: Pt) => {
       let best: Named | null = null, far = 1e9
       for (const n of it.names) {
@@ -178,7 +199,7 @@ export default function FinishPage(props: IslandPage) {
     }
     const dab = (p: Pt) => {
       const { tool, way, size } = now.current, r = SIZES[size], n = last ? Math.max(1, Math.ceil(Math.hypot(p.x - last.x, p.y - last.y) / (r / 2))) : 1
-      for (let i = 1; i <= n; i++) it.brush(last ? { x: last.x + ((p.x - last.x) * i) / n, y: last.y + ((p.y - last.y) * i) / n } : p, r, way as Ground | 'floor' | 'wall' | 'none')
+      for (let i = 1; i <= n; i++) it.brush(last ? { x: last.x + ((p.x - last.x) * i) / n, y: last.y + ((p.y - last.y) * i) / n } : p, r, way as Parameters<Finish['brush']>[2])
       if (tool === 'ground' && way !== 'none' && (!last || n > 1) && Math.random() < 0.3) void step(way as Ground).catch(() => {})
       last = p
       paint()
@@ -187,7 +208,7 @@ export default function FinishPage(props: IslandPage) {
       if (e.target !== s.canvas && e.target !== el) return
       setOpen(null)
       el.setPointerCapture(e.pointerId)
-      const { tool, way, builds } = now.current, pan = space || e.button !== 0, paints = !pan && builds && way !== 'stairs' && (tool === 'ground' ? !!s.colors : tool === 'floor' && !!s.levels)
+      const { tool, way, builds } = now.current, pan = space || e.button !== 0, paints = !pan && builds && way !== 'stairs' && !holds(at(e)) && (tool === 'ground' ? !!s.colors : tool === 'floor' && !!s.levels)
       from = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, pan, paints }
       const p = at(e), m = MOVES.includes(way) && builds && !pan ? it.moves.find((o) => o.name === now.current.held) : undefined
       middle = false
@@ -196,6 +217,8 @@ export default function FinishPage(props: IslandPage) {
       else if (m && m.does !== 'goes' && Math.hypot(m.at[0] - p.x, m.at[1] - p.y) < 12 * (s.toPaper(1, 0).x - s.toPaper(0, 0).x)) { middle = true; it.start() }
       else if (!pan && builds && way === 'goes' && (it.moverAt(p) || it.thing(p))) pull.current = [[Math.round(p.x), Math.round(p.y)]]
       else if (!pan && builds && way === 'water') line.current = [at(e)]
+      else if (!pan && builds && way === 'cat') pull.current = [[Math.round(p.x), Math.round(p.y)]]
+      else if (!pan && builds && falls(way)) fresh.current = { a: p, b: p }
       else if (!pan) { grip.current = holds(p); if (!grip.current && builds && way === 'stairs') fresh.current = { a: p, b: p } }
     }
     const move = (e: PointerEvent) => {
@@ -221,7 +244,8 @@ export default function FinishPage(props: IslandPage) {
       const g = grip.current
       if (g) {
         if (!g.moves) { if (Math.hypot(e.clientX - from.sx, e.clientY - from.sy) < 3) return; g.moves = true; it.start(); el.style.cursor = 'grabbing' }
-        return it.pull(g.name, g.q.map(([x, y], i) => (g.i < 0 || g.i === i ? [x + p.x - g.from.x, y + p.y - g.from.y] : [x, y])))
+        const q = g.q.map(([x, y], i): [number, number] => (g.i < 0 || g.i === i ? [x + p.x - g.from.x, y + p.y - g.from.y] : [x, y]))
+        return g.foot ? it.foot(g.name, q) : it.pull(g.name, q)
       }
       if (line.current) { const l = line.current[line.current.length - 1]; if (Math.hypot(p.x - l.x, p.y - l.y) > 3) line.current.push(p); return }
       if (!from.pan && Math.hypot(e.clientX - from.sx, e.clientY - from.sy) < 6) return
@@ -244,11 +268,12 @@ export default function FinishPage(props: IslandPage) {
         paint()
         return void it.done('ground')
       }
-      if (f.paints) return void it.done(tool === 'ground' ? 'ground' : 'floor')
+      if (f.paints) return void it.done(tool === 'ground' ? 'ground' : covers(way) ? 'behind' : 'floor').then(paint)
       if (middle) { middle = false; return it.keeps() }
       if (pull.current) {
         const l = pull.current
         pull.current = null
+        if (way === 'cat') return it.puts(way, { x: l[0][0], y: l[0][1] }, p)
         if (l.length > 3) setHeld(it.lets({ x: l[0][0], y: l[0][1] }, 'goes', l.filter((_, i) => i % 2 === 0 || i === l.length - 1))?.name ?? '')
         else setHeld(it.moverAt(p)?.name ?? '')
         return
@@ -256,12 +281,13 @@ export default function FinishPage(props: IslandPage) {
       if (fresh.current) {
         const { a, b } = fresh.current, x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y)
         fresh.current = null
+        if (isSmall(way)) return it.puts(way, a, b)
         if (x1 - x0 > 6 && y1 - y0 > 6) { it.start(); it.newStairs([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]); void it.done('floor') }
         return
       }
       const g = grip.current
       grip.current = null
-      if (g) { el.style.cursor = 'grab'; if (g.moves) void it.done('floor'); return }
+      if (g) { el.style.cursor = 'grab'; if (g.moves) void it.done(g.foot ? 'behind' : 'floor').then(paint); return }
       if (line.current) {
         const l = line.current
         line.current = null
@@ -273,6 +299,7 @@ export default function FinishPage(props: IslandPage) {
       if (!builds || tool !== 'alive') return
       if (way === 'stop') { const n = closest(p); if (n?.lights?.length) setOpen({ x: (n.box[0] + n.box[2]) / 2, y: n.box[1], lamp: n.name }); else if (n) it.flip(n.name); return }
       if (way === 'turns' || way === 'wiggles') { const was = it.moverAt(p); setHeld((was?.does === way ? was : it.lets(p, way))?.name ?? ''); return }
+      if (isSmall(way)) return it.puts(way, p, p)
       const x = Math.round(p.x), y = Math.round(p.y)
       void it.put(way === 'fire' || way === 'lamp' ? { kind: way, x, y, hand: true } : { kind: way, x, y })
     }
@@ -317,9 +344,9 @@ export default function FinishPage(props: IslandPage) {
   }, [it, s])
 
   const wrong = it?.wrong, off = near && it?.off.has(near.name), hint = useHint(s ? `finish ${trick(tool, way)}` : '', SAYS[trick(tool, way)])
-  let says = hint
+  let says = way === 'behind' && it?.behind.length ? 'Pull its line to where it stands.' : hint
   if (it?.coming.size) says = "It's on its way."
-  if (it?.empty) says = 'Nothing there. Try right next to it.'
+  if (it?.empty) says = NOT_HERE[it.empty] ?? 'Nothing there. Try right next to it.'
   if (other || !builds) says = other ? `${other} is building.` : 'Only looking.'
   if (errand?.todo && errand.tool === tool && (!errand.way || errand.way === way)) says = errand.todo
   const shows = !!busy
@@ -355,9 +382,9 @@ export default function FinishPage(props: IslandPage) {
             {wrong && <Btn gold go={() => it.run()}>Try again</Btn>}
           </InBar>
           <Tools kit={props.map.kit} half="finish" now={tool} pick={(id) => pickTool(id as Tool)} off={(id) => !can && id !== 'walk'} builds={builds} go={props.go} />
-          <OnIsland spots={props.map.spots.filter((q) => q.kind === 'post')} {...ways__} open={(id, name) => across(props.go, id, name)} />
+          <OnIsland spots={props.map.spots.filter((q) => q.kind === 'post' || isArea(q))} {...ways__} open={(id, name) => across(props.go, id, name)} />
           <Strip>
-            {can && ways_.map((w) => <Pick key={w} on={w === way} pic={COLORS[w] ? <i className="dye" style={{ background: COLORS[w] }} /> : undefined} go={() => { sendTo(null); setWays({ ...ways, [tool]: w }); if (tool === 'ground' && w !== 'none') void step(w as Ground).catch(() => {}) }}>{word(w)}</Pick>)}
+            {can && ways_.map((w) => <Fragment key={w}>{APART.includes(w) && <Cut />}<Pick on={w === way} pic={tool !== 'alive' && COLORS[w] ? <i className="dye" style={{ background: COLORS[w] }} /> : undefined} go={() => { sendTo(null); setWays({ ...ways, [tool]: w }); if (tool === 'ground' && w !== 'none') void step(w as Ground).catch(() => {}) }}>{word(w)}</Pick></Fragment>)}
             {can && tool !== 'walk' && (tool !== 'alive' || way === 'water') && way !== 'stairs' && <><Cut />{SIZES.map((r, i) => <Pick key={r} tip={['Small brush', 'Middle brush', 'Big brush'][i]} on={i === size} go={() => setSize(i)} pic={<i className="nib" style={{ width: 6 + i * 6, height: 6 + i * 6 }} />} />)}</>}
             {can && mover && MOVES.includes(way) && <><Cut />
               <Pick tip="Slower" go={() => it.sets(mover.name, { every: Math.min(60, Math.round(mover.every * 1.4 * 10) / 10) })}>Slower</Pick>
@@ -369,7 +396,7 @@ export default function FinishPage(props: IslandPage) {
             </>}
           </Strip>
           {near && s && <Tag at={s.toScreen((near.box[0] + near.box[2]) / 2, near.box[1])} say={`${wordFor(near.kind)}${off ? ', off' : ''}`} lit={!off} />}
-          {s && !busy && tool === 'floor' && inGame === false && !marks.length && <Tags all={asks(it.found.say, it.found.walk).filter((m) => !it.fine.some(([x, y]) => Math.hypot(x - m.x, y - m.y) < 14))} to={(x, y) => s.toScreen(x, y)} go={builds ? mend : undefined} />}
+          {s && !busy && tool === 'floor' && inGame === false && !covers(way) && !marks.length && <Tags all={asks(it.found.say, it.found.walk).filter((m) => !it.fine.some(([x, y]) => Math.hypot(x - m.x, y - m.y) < 14))} to={(x, y) => s.toScreen(x, y)} go={builds ? mend : undefined} />}
           {s && <Tags bad all={marks.filter((m) => m.says !== 'Too narrow')} to={(x, y) => s.toScreen(x, y)} go={builds ? mend : undefined} />}
           {s && open && builds && <div className="next-to" role="menu" style={{ left: s.toScreen(open.x, open.y)[0], top: s.toScreen(open.x, open.y)[1] }}>
             {open.lamp ? LAMPS.map(([how, name]) => <Pick key={how} on={how === (it.off.has(open.lamp!) ? 'off' : it.lamps[open.lamp!] ?? 'on')} go={() => it.lamp(open.lamp!, how)}>{name}</Pick>) : <>
@@ -382,7 +409,7 @@ export default function FinishPage(props: IslandPage) {
           {wrong && <div className="p-note"><span role="status">{wrong.why === 'memory' ? 'This computer ran out of memory. Close some tabs and try again.' : wrong.why === 'offline' ? "MAPVIS can't be reached right now. Check the internet." : "That didn't work. Try again, or ask a helper."}</span></div>}
           {keysBox}
           <Line left={<>
-            <span role="status">{wrong ? '' : (says || TIPS[tool]).replace(/\.$/, '')}</span>
+            <span role="status">{wrong ? '' : (says || (tool === 'floor' && covers(way) ? SAYS[way] : TIPS[tool])).replace(/\.$/, '')}</span>
             {errand?.fine && says === errand.todo && builds && !wrong && <button className="p-do" onClick={() => { it.good(errand); sendTo(null) }}>It's fine</button>}
             {busy && <><i className="p-cut" /><Far of={busy} /><span role="status">{LOOKS[busy.step]}</span></>}
           </>} right={s && <Zoom now={s.zoom / s.dots} by={(w) => s.zoomAt(innerWidth / 2, innerHeight / 2, w > 0)} all={() => s.fit()} name="Whole map" time={s.when} />} help={keys} />

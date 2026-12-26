@@ -65,7 +65,7 @@ export function put(now: Now, id: string, a: Area): Now {
   return change(now, [id], { x: Math.round(a.x + a.w / 2), y: b.y + b.h, w: b.w, h: b.h })
 }
 /** a picture keeps its shape, so it only gets bigger or smaller. its feet stay where the hand isn't */
-export const scaled = (now: Now, id: string, a: Area, natural: { w: number }): Now => change(now, [id], { x: Math.round(a.x + a.w / 2), y: Math.round(a.y + a.h), scale: Math.max(0.1, Math.round((a.w / natural.w) * 100) / 100) })
+export const scaled = (now: Now, id: string, a: Area, natural: { w: number }): Now => change(now, [id], { x: Math.round(a.x + a.w / 2), y: Math.round(a.y + a.h), w: Math.max(2, Math.round(a.w)), h: Math.max(2, Math.round(a.h)), scale: Math.max(0.1, Math.round((a.w / natural.w) * 100) / 100) })
 
 export function without(now: Now, ids: string[]): Now {
   const { kept, place } = now, gone = (id: string) => ids.includes(id), left = kept.things.filter((t) => !gone(t.id))

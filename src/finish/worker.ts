@@ -1,4 +1,5 @@
 import type { Plan } from '../blocks/plan.ts'
+import { brushed, forPython, laidOver, pixelsOf, type Brushed } from './behind.ts'
 import { check, make, mount } from './engine/maps.js'
 import { handOver } from './hand.ts'
 import type { Stairs, Walk } from './wrong.ts'
@@ -13,11 +14,12 @@ export type Ask =
   /** an island that was made before. only what moves gets made again, so python doesn't look for the floor */
   | { do: 'back'; id: string; plan: Plan; files: Record<string, Blob> }
   | { do: 'floor'; plan: Plan }
-  | { do: 'life'; plan: Plan }
+  | { do: 'life'; plan: Plan; /** what hides him, when somebody brushed over something that sways */ files?: Record<string, Blob> }
   | { do: 'one'; place: object; no: number }
 
 /** a thing that moves or shines, and which parts of alive.json are its own */
-export type Named = { name: string; kind: string; box: [number, number, number, number]; sways?: number[]; flows?: number[]; lights?: number[]; vents?: number[]; fountains?: number[] }
+export type Named = { name: string; kind: string; box: [number, number, number, number]; sways?: number[]; flows?: number[]; lights?: number[]; vents?: number[]; fountains?: number[]
+  /** leaves, snow and the animals */ loose?: number[]; snow?: number[]; gulls?: number[]; cats?: number[]; pigeons?: number[] }
 export type Found = { say: string[]; note: string[]; narrow: [number, number][]; stairs?: Stairs; /** comes a bit later, out of floor.worker.ts */ walk?: Walk }
 
 /** what it says, as soon as there is something */
@@ -61,7 +63,9 @@ async function get(name: string, part: (n: number) => void): Promise<ArrayBuffer
   return out.buffer
 }
 
-let py: Py, work: Py, name = ''
+let py: Py, work: Py, name = '', his: Brushed = {}
+/** pictures out of a file and into one, with python */
+let read: Py, write: Py
 
 async function load() {
   const t = performance.now(), had: Record<string, number> = {}, whole = Object.values(SIZES).reduce((a, b) => a + b)
@@ -87,7 +91,7 @@ os.environ['BLHS_ISLANDS'] = '/islands'
 sys.dont_write_bytecode = True
 sys.path[:0] = ['/ours', '${FACTORY}', '${FACTORY}/alive']
 import finish`)
-  const [read, write] = py.runPython('finish.pictures()').toJs()
+  ;[read, write] = py.runPython('finish.pictures()').toJs()
   mount(py.FS, {
     read(b: Uint8Array) {
       const [width, height, data] = read(b).toJs()
@@ -106,10 +110,23 @@ function step(what: string, ...v: Py[]) {
   if (what === 'hides') { const plane = bytes(v[0]); tell({ is: 'hides', plane, rows: JSON.parse(v[1]) }, [plane.buffer]) }
 }
 
+/** what somebody brushed lies over what python found, before anything that sways gets cut along it */
+function lay(out: string) {
+  if (!his.hide?.length && !his.front?.length) return
+  const at = `${out}/map.json`, pic = `${out}/occluders.png`, info = JSON.parse(py.FS.readFile(at, { encoding: 'utf8' })), { w, h } = info, rows: number[] = (info.occluders ?? []).map((o: { baseline: number }) => o.baseline)
+  const had: Uint8Array | null = rows.length ? new Uint8Array(read(py.FS.readFile(pic)).toJs()[2]) : null, plane = Uint8Array.from({ length: w * h }, (_, i) => had?.[i * 4] ?? 0)
+  const [now, feet] = laidOver(plane, rows, brushed(his, w, h), pixelsOf(his.front ?? [], w, h), w), out4 = new Uint8Array(w * h * 4).fill(255)
+  if (now === plane) return
+  for (let i = 0; i < now.length; i++) out4.fill(now[i], i * 4, i * 4 + 3)
+  py.FS.writeFile(pic, bytes(write(w, h, out4)))
+  py.FS.writeFile(at, JSON.stringify({ ...info, occluders: feet.map((baseline, i) => ({ id: i + 1, baseline })) }))
+}
+
 /** the files of the map, the way npm run island makes them */
 function files(found: Found, t: number) {
   const out = `/islands/islands/${name}/map`, spec = `${FACTORY}/islands/${name}/spec.json`
   make(spec, out)
+  lay(out)
   for (const s of check(spec)) if (/^\s*FAULT/.test(s)) found.say.push(s.replace(/^\s*FAULT\s*/, ''))
   tell({ is: 'map', files: collect(out), places: py.FS.readFile(`${FACTORY}/islands/${name}/places.json`, { encoding: 'utf8' }), found, ms: performance.now() - t })
 }
@@ -125,7 +142,7 @@ function collect(dir: string, at = ''): Record<string, Blob> {
   return all
 }
 
-const plain = (p: Plan) => py.toPy(JSON.parse(JSON.stringify({ ...p, id: name })))
+const plain = (p: Plan) => { const { fix } = p as { fix?: Brushed & Record<string, unknown> }; his = { hide: fix?.hide, front: fix?.front }; return py.toPy(JSON.parse(JSON.stringify({ ...p, id: name, ...(fix && { fix: forPython(fix) }) }))) }
 
 async function open(a: Extract<Ask, { do: 'open' }>) {
   if (!py) await load()
@@ -176,6 +193,7 @@ async function answer(a: Ask) {
     files(JSON.parse(work.again(plain(a.plan))), t)
     alive()
   } else if (a.do === 'life') {
+    for (const [f, b] of Object.entries(a.files ?? {})) py.FS.writeFile(`/islands/islands/${name}/${f}`, new Uint8Array(await b.arrayBuffer()))
     work.plan(plain(a.plan))
     alive()
   } else {

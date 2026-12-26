@@ -4,11 +4,12 @@ import { oval } from '../draw/lines.ts'
 import { STEP, THING } from '../draw/space.ts'
 import { bulb } from './lights.ts'
 import type { Solid } from '../plan.ts'
+import { card, isCard } from './card.ts'
 import { drawn, isDrawn } from './drawn.ts'
 import { looksOf } from './looks.ts'
-import { solid } from './solids.ts'
+import { solid, under } from './solids.ts'
 import type { Draw } from './stand.ts'
-import { HEAD, hold } from './stand.ts'
+import { HEAD, hold, reach } from './stand.ts'
 
 /** spots all along a beam, 0.4 apart */
 const dots = (line: number[][]) => line.slice(1).flatMap((b, i) => {
@@ -21,15 +22,18 @@ export const model: Draw = (t) => {
   const { pen, b, x, y, z } = t
   if (!b.parts?.length) throw new Wrong(`${b.name} has no parts`)
   const v = (q: readonly number[]) => [x + q[0], y + q[1], z + q[2]]
+  const air: Line[] = []
   for (const [i, q] of b.parts.entries()) {
     if (q.smoke) continue
     const p = b.corners && !q.corners ? { ...q, corners: b.corners } : q
     pen.piece = i
-    const looks = looksOf(p, x, y, z)
+    const looks = isCard(p) ? undefined : looksOf(p, x, y, z)
     const c = p.color ?? b.color ?? 'stone', cast = pen.shadows
     let low: number | null = null, foot: Line = []
-    if (p.at && p.size && isDrawn(p)) {
-      for (const q of drawn(pen, p as Solid, x, y, z, c, { cap: p.cap, lit: !!p.lit, looks })) if (p.solid ?? true) hold(t, q)
+    if (isCard(p)) {
+      for (const q of card(pen, p, x, y, z, b.through)) if (p.solid ?? true) hold(t, q)
+    } else if (p.at && p.size && isDrawn(p)) {
+      for (const q of drawn(pen, p as Solid, x, y, z, c, { cap: p.cap, lit: !!p.lit, looks, ...((p.solid ?? true) && !p.hangs && { air }) })) if (p.solid ?? true) hold(t, q)
     } else if (p.shape && p.at && p.size) {
       foot = solid(pen, p as Solid, x, y, z, c, { cap: p.cap, ribs: p.ribs, lit: !!p.lit, looks })
       low = foot.length > 2 ? 0 : null
@@ -65,8 +69,14 @@ export const model: Draw = (t) => {
       const q = v(p.bulb)
       bulb(t, q[0], q[1], q[2], ((p.wide ?? 0.65) * STEP) / 2)
     } else throw new Wrong(`${b.name}: a part is a box, cylinder, cone, dome, ball, beam, ring, panel or bulb`)
-    if (low !== null && low < HEAD && (p.solid ?? true)) hold(t, foot)
+    if (p.hangs && p.shape && p.at && p.size) t.over.push(under(p as Solid, x, y, z))
+    else if (low !== null && low < HEAD && (p.solid ?? true)) hold(t, foot)
     if (p.shadow === false) pen.shadows = cast
+  }
+  // what's over his head doesn't stop him, and it hides him when he's behind it
+  if (b.solid ?? true) {
+    if (!t.solid.length && !t.over.length) for (const p of b.parts) if (p.shape && p.at && p.size && !isDrawn(p) && (p.solid ?? true)) t.over.push(under(p as Solid, x, y, z))
+    if (air.length) reach(t, air)
   }
   pen.piece = -1
 }

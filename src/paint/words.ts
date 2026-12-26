@@ -5,9 +5,11 @@ import { shrinks } from './shrink.ts'
 
 export const PARTS = ['ISLAND', 'GAME', 'THINGS', 'MOVES', 'HOST', 'COVER', 'TROPHY'] as const
 export type Part = (typeof PARTS)[number]
+/** a later school year has words of its own for its place and its things, under a heading with its number. GAME 2 stands right behind GAME */
+export const YEARLY: Part[] = ['GAME', 'THINGS']
 export type Thing = { name: string; look: string }
 export type Say = Record<'ISLAND' | 'GAME' | 'HOST' | 'WAITING' | 'COVER' | 'TROPHY', string>
-export type Words = { text: Say; things: Thing[]; moves?: Move[] }
+export type Words = { text: Say; things: Thing[]; /** the ones of the other school years */ others?: Thing[]; moves?: Move[] }
 /** what a painter can't use, and the word it's about */
 export type Fault = { say: string; word?: string }
 
@@ -69,14 +71,15 @@ export function placeOf(text: string, word: string): number {
   return found < 0 ? text.indexOf(word) : found
 }
 
-/** one line of THINGS: a short name, then what it looks like */
-function things(text: string) {
+/** one line of THINGS: a short name, then what it looks like. taken are the names an earlier year has, and which year that is */
+function things(text: string, taken: Record<string, number> = {}) {
   const out: Thing[] = [], faults: Fault[] = []
   for (const row of text.split('\n').map(tidy).filter(Boolean)) {
     const [, name, look] = /^([^:]{1,40}):\s*(.*)$/.exec(row) ?? [], id = name?.toLowerCase().trim().replace(/[\s-]+/g, '_')
     if (!id || !/^[a-z][a-z0-9]*(_[a-z0-9]+)*$/.test(id)) faults.push({ say: name ? 'Only letters and numbers in a name.' : 'Give it a short name and say what it looks like.', word: row })
     else if (id === 'stage') faults.push({ say: "The place is called stage already. It needs another name.", word: row })
     else if (out.some((t) => t.name === id)) faults.push({ say: `There are two called ${name}. Give one of them another name.`, word: row })
+    else if (taken[id]) faults.push({ say: `Year ${taken[id]} has one called ${name} already. Give this one another name.`, word: row })
     else if (!look) faults.push({ say: `Say what the ${name.toLowerCase()} looks like.`, word: row })
     else if (count(look) < 3) faults.push({ say: "Say what it's made of, its color and its shape.", word: row })
     else out.push({ name: id, look: look.replace(/[.\s]+$/, '') })
@@ -111,52 +114,57 @@ function slip({ why, line, said = '' }: Slip): Fault {
   return { say, word: line }
 }
 
+const headOf = (part: Part, year: number) => (year > 1 ? `${part} ${year}` : part)
 /** which lines of the file belong to which part. a heading is a line of its own, and "TROPHY: a cup" counts too */
 function sections(file: string) {
-  const lines = file.replace(/^\uFEFF/, '').split(/\r?\n/), found: { part: Part | null; at: number; to: number; rest: string }[] = [], wrong: string[] = []
+  const lines = file.replace(/^\uFEFF/, '').split(/\r?\n/), found: { part: Part | null; year: number; at: number; to: number; rest: string }[] = [], wrong: string[] = []
   lines.forEach((line, at) => {
-    const [, head, rest] = /^\s*#*\s*([A-Za-z]+)\s*(?::\s*(.*))?$/.exec(line) ?? [], name = head?.toUpperCase() as Part
-    const known = PARTS.includes(name) && (head === name || rest === ''), other = !known && head && head === name && head.length > 2 && rest === undefined
+    const [, head, n, rest] = /^\s*#*\s*([A-Za-z]+)(?: ([2-4]))?\s*(?::\s*(.*))?$/.exec(line) ?? [], name = head?.toUpperCase() as Part, year = Number(n ?? 1)
+    const known = (n ? YEARLY : PARTS as readonly Part[]).includes(name) && (head === name || rest === ''), other = !known && !n && head && head === name && head.length > 2 && rest === undefined
     if (!known && !other) return
     if (found.length) found[found.length - 1].to = at
-    if (known && found.some((f) => f.part === name)) wrong.push(`There are two parts called ${name}.`)
+    if (known && found.some((f) => f.part === name && f.year === year)) wrong.push(`There are two parts called ${headOf(name, year)}.`)
     if (other) wrong.push(`There is no part called ${head}.`)
-    found.push({ part: known ? name : null, at, to: lines.length, rest: rest ?? '' })
+    found.push({ part: known ? name : null, year, at, to: lines.length, rest: rest ?? '' })
   })
   return { lines, found, wrong }
 }
 
 /** what stands in the file under one heading, the way somebody wrote it */
-export function body(file: string, part: Part): string {
+export function body(file: string, part: Part, year = 1): string {
   const { lines, found } = sections(file)
-  return found.filter((f) => f.part === part).map((f) => [...(f.rest ? [f.rest] : []), ...lines.slice(f.at + 1, f.to)].join('\n')).join('\n').replace(/^\s*\n/, '').trimEnd()
+  return found.filter((f) => f.part === part && f.year === year).map((f) => [...(f.rest ? [f.rest] : []), ...lines.slice(f.at + 1, f.to)].join('\n')).join('\n').replace(/^\s*\n/, '').trimEnd()
 }
 
 /** the file with new words under one heading. everything else in it stays the way it is */
-export function put(file: string, part: Part, now: string): string {
-  const { lines, found } = sections(file), here = found.find((f) => f.part === part), said = now.replace(/\s+$/, '').split('\n')
-  // a game without moves doesn't need an empty heading for them
-  if (!now.trim() && (!here || part === 'MOVES')) return here ? `${[...lines.slice(0, here.at), ...lines.slice(here.to)].join('\n').trimEnd()}\n` : file
+export function put(file: string, part: Part, now: string, year = 1): string {
+  const { lines, found } = sections(file), here = found.find((f) => f.part === part && f.year === year), said = now.replace(/\s+$/, '').split('\n'), rank = (p: Part, y: number) => PARTS.indexOf(p) * 9 + y
+  // the game only knows THINGS and reads everything after it, so the things of a later year never stand there without it
+  const head = [...(part === 'THINGS' && year > 1 && !here && !found.some((f) => f.part === part && f.year < year) ? [part, ''] : []), headOf(part, year)]
+  // a game without moves doesn't need an empty heading for them, and a later year doesn't need one either
+  if (!now.trim() && (!here || part === 'MOVES' || year > 1)) return here ? `${[...lines.slice(0, here.at), ...lines.slice(here.to)].join('\n').trimEnd()}\n` : file
   if (here) {
-    const more = found.filter((f) => f.part === part && f !== here), out = [...lines.slice(0, here.at), part, ...said, '', ...lines.slice(here.to)]
+    const more = found.filter((f) => f.part === part && f.year === year && f !== here), out = [...lines.slice(0, here.at), ...head, ...said, '', ...lines.slice(here.to)]
     // two parts with the same name become one, which is the one somebody just wrote in
     const cut = more.reduceRight((l, f) => { const by = out.length - lines.length; l.splice(f.at + by, f.to - f.at); return l }, out)
     return `${cut.join('\n').trimEnd()}\n`
   }
-  const next = found.find((f) => f.part && PARTS.indexOf(f.part) > PARTS.indexOf(part)), at = next ? next.at : lines.length
+  const next = found.find((f) => f.part && rank(f.part, f.year) > rank(part, year)), at = next ? next.at : lines.length
   const before = lines.slice(0, at).join('\n').trimEnd()
-  return `${before ? `${before}\n\n` : ''}${[part, ...said, '', ...lines.slice(at)].join('\n').trimEnd()}\n`
+  return `${before ? `${before}\n\n` : ''}${[...head, ...said, '', ...lines.slice(at)].join('\n').trimEnd()}\n`
 }
 
 /** the whole file: the words for each painting, and what still has to change in each part. an empty part has one with nothing to say, and only a game
-    without moves is fine. art are the names of the pictures the island has already */
-export function read(file: string, known: string[] = [], art: string[] = []) {
-  const said = Object.fromEntries(PARTS.map((p) => [p, body(file, p)])) as Record<Part, string>, faults: Partial<Record<Part | 'WAITING', Fault[]>> = {}
+    without moves is fine. art are the names of the pictures the island has already. with a year it's the place and the things of that one */
+export function read(file: string, known: string[] = [], art: string[] = [], year = 1) {
+  const said = Object.fromEntries(PARTS.map((p) => [p, body(file, p, YEARLY.includes(p) ? year : 1)])) as Record<Part, string>, faults: Partial<Record<Part | 'WAITING', Fault[]>> = {}
   for (const p of PARTS) {
     const f = p === 'MOVES' && !said.MOVES.trim() ? null : fault(p, tidy(said[p]), known)
     if (f) faults[p] = [f]
   }
-  const { out, faults: rows } = things(said.THINGS), { out: moves, slips } = movesOf(said.MOVES, out, [], art)
+  // a name stands for one picture in all of the years, and a move can be of something from any of them
+  const rest = [4, 3, 2, 1].filter((y) => y !== year).map((y) => ({ y, all: things(body(file, 'THINGS', y)).out })), others = rest.flatMap((r) => r.all)
+  const { out, faults: rows } = things(said.THINGS, Object.fromEntries(rest.filter((r) => r.y < year).flatMap((r) => r.all.map((t) => [t.name, r.y])))), { out: moves, slips } = movesOf(said.MOVES, [...out, ...others], [], art)
   if (said.THINGS.trim() && rows.length) faults.THINGS = [...faults.THINGS ?? [], ...rows]
   if (slips.length) faults.MOVES = [...faults.MOVES ?? [], ...slips.map(slip)]
   // what the host does with nobody there is a sentence of its own
@@ -165,5 +173,5 @@ export function read(file: string, known: string[] = [], art: string[] = []) {
   const text: Say = {
     ISLAND: tidy(said.ISLAND), GAME: said.GAME.split(/\n\s*\n/).map(tidy).filter(Boolean).join('\n\n'), HOST: look, WAITING: waiting, COVER: tidy(said.COVER), TROPHY: tidy(said.TROPHY).replace(/\.$/, ''),
   }
-  return { text, things: out, moves, faults, wrong: sections(file).wrong }
+  return { text, things: out, others, moves, faults, wrong: sections(file).wrong }
 }

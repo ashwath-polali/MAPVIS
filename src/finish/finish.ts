@@ -1,19 +1,23 @@
 import { mapvis, Nope, type Spot } from '../../server/client.ts'
 import { read, write } from '../blocks/file.ts'
 import type { Plan } from '../blocks/plan.ts'
+import { brushed, footOf, hidesOf, laidOver, nameFor, swaying, takenOff, type Behind, type Brushed, type Foot } from './behind.ts'
 import { beats, boxOf, isOn, rowsOf, sideBy, type Lamp, type Mover, type Side } from './movers.ts'
 import { inFront, plugged, swept, floorFrom, joined as both, ramp, smoother } from './floors.ts'
 import { GROUNDS, Paint, patches, unpatched, type Ground, type Patch, type Shape } from './brush.ts'
 import type { AliveJson } from './engine/play.js'
 import { rich } from '../paint/rich.ts'
+import { standing, standsNow } from '../paint/people.ts'
 import { askEarly, type Asked, type Early } from './early.ts'
 import { further } from './further.ts'
 import { GRAY, grayPic, STANDS } from './gray.ts'
 import { standIn, whoStands } from './standin.ts'
 import { jobs, looksAt, rang, type Busy, type Held, type Job } from './going.tsx'
-import { named, quick, without, type Place } from './life.ts'
+import { named, quick, without, wordFor, type Place } from './life.ts'
+import { single, small, type On, type Small } from './small.ts'
 import { rests } from './news.ts'
 import { byLine, called, follow, joined, REACH, stay } from './put.ts'
+import { moving } from './plays.ts'
 import { keepWork, workOf } from './shelf.ts'
 import { paper, Stage, type Pt } from './stage.ts'
 import type { Walked, Walks } from './floor.worker.ts'
@@ -23,9 +27,9 @@ import { floorOf, type Fine, type Row, type Stairs } from './wrong.ts'
 // everything the Finish page knows about one island: what python found, what somebody changed, and what has to be made again
 
 /** what was made the last time, and out of what. nobody waits for python when it's still true */
-type Kept = { painting: string; drawing: string; fix: string; life: string; names: Named[]; off: string[]; found: Found; fine?: Fine[]; gave?: string[]; laid?: Record<string, [number, number]>; moves?: Mover[]; lamps?: Record<string, Lamp>; /** nobody has painted the ground himself, so it's the one of the drawing */ ground?: 'drawn'; /** which pictures of the host are on the map */ host?: string; /** where on its paper the island lay */ origin?: [number, number] }
+type Kept = { painting: string; drawing: string; fix: string; life: string; names: Named[]; off: string[]; found: Found; fine?: Fine[]; gave?: string[]; laid?: Record<string, [number, number]>; moves?: Mover[]; lamps?: Record<string, Lamp>; /** how many of the plates are python's own. the ones after them are what somebody brushed */ plates?: number; /** nobody has painted the ground himself, so it's the one of the drawing */ ground?: 'drawn'; /** which pictures of the host are on the map */ host?: string; /** where on its paper the island lay */ origin?: [number, number] }
 type Life = { drop?: string[]; add?: Place[]; change?: Record<string, object> }
-type OwnPlan = Plan & { fix?: { walk?: Shape[]; block?: Shape[]; stairs?: Stairs } & Record<string, unknown>; life?: Life }
+type OwnPlan = Plan & { fix?: { walk?: Shape[]; block?: Shape[]; stairs?: Stairs } & Brushed & Record<string, unknown>; life?: Life }
 export type Wrong = { why: 'memory' | 'offline' | 'python' | 'build' | 'paint' | 'big'; say: string }
 export const STEPS = ['painting', 'floor', 'hides', 'alive'] as const
 const CALM = 1_800
@@ -76,7 +80,7 @@ let ours: Promise<string> | undefined
 /** which python this is. work of an older one starts over */
 const version = () => (ours ??= fetch('/py/from.json').then((r) => r.text()).then(sum, () => ''))
 
-type Undo = { walk: Paint; block: Paint; stairs?: Stairs; corners: Stairs; ground: Uint8Array; off: string[]; add: Place[]; levels: Uint8Array | null; moves: Mover[]; lamps: Record<string, Lamp>; own: boolean }
+type Undo = { walk: Paint; block: Paint; behind: Behind[]; front: Paint; stairs?: Stairs; corners: Stairs; ground: Uint8Array; off: string[]; add: Place[]; levels: Uint8Array | null; moves: Mover[]; lamps: Record<string, Lamp>; own: boolean }
 
 /** one island python works at. the page looks at it, and it goes on when the page is gone */
 /** what never moves, whatever it's made of */
@@ -108,6 +112,13 @@ export class Finish implements Job {
   add: Place[] = []
   walk = new Paint(1, 1)
   block = new Paint(1, 1)
+  /** what somebody brushed because Thor walks behind it, and where nothing ever covers him */
+  behind: Behind[] = []
+  front = new Paint(1, 1)
+  /** that brush is down, and this is what it went over so far */
+  private sweep: { on: boolean; m: Uint8Array; from: Pt } | null = null
+  /** something that sways goes behind him as a whole, until python has cut it along the brush */
+  private loose = false
   ground: Uint8Array = new Uint8Array(1)
   mostly: Ground | null = null
   found: Found = { say: [], note: [], narrow: [] }
@@ -189,7 +200,7 @@ export class Finish implements Job {
 
   private async fits({ file, map }: Held) {
     const [text, made, raw] = await Promise.all([file('plan.json').then((b) => b?.text()), json<Plan>(await file('drafts/plan.json')), file('drafts/island.png')]), plan = text ? (read(text) as OwnPlan) : null
-    return (raw ? sum(new Uint8Array(await raw.arrayBuffer())) : `gray ${drawnOf(plan, null)}`) === this.sums.painting && drawnOf(plan, raw ? made : null) === this.sums.drawing && Finish.hostOf(map.files) === this.hosted && sum(JSON.stringify(plan?.fix ?? {})) === this.fixed && sum(JSON.stringify(plan?.life ?? {})) === this.lived
+    return (raw ? sum(new Uint8Array(await raw.arrayBuffer())) : `gray ${drawnOf(plan, null)}`) === this.sums.painting && drawnOf(plan, raw ? made : null) === this.sums.drawing && Finish.hostOf(map) === this.hosted && sum(JSON.stringify(plan?.fix ?? {})) === this.fixed && sum(JSON.stringify(plan?.life ?? {})) === this.lived
   }
 
   /** somebody else builds it right now, so python doesn't start here too */
@@ -230,7 +241,7 @@ export class Finish implements Job {
     const { picture, floor, hides } = this.seen
     this.island = (await json<any>(await this.page.file('island.json'))) ?? {}
     if (picture) await this.stage?.paint(...picture)
-    if (hides) await this.stage?.hides(...hides)
+    if (hides || this.byHand) await this.stage?.hides(...this.covers)
     if (floor) this.stage?.floor(...floor, !this.guess && unseen.delete(this.page.map.id))
     if (this.drawn) this.stage?.glows(this.drawn.shines, this.drawn.light)
     await this.show()
@@ -251,7 +262,24 @@ export class Finish implements Job {
   private async showHides(plane: Uint8Array, rows: number[], reveal = false) {
     plane = inFront(plane, this.drawn)
     this.seen.hides = [plane, rows]
-    await this.stage?.hides(plane, rows, reveal)
+    await this.stage?.hides(...this.covers, reveal)
+  }
+  private get byHand() { return this.behind.length > 0 || this.front.mask.some(Boolean) }
+  /** what hides him: python's own, and over it what somebody brushed */
+  private get covers(): [Uint8Array, number[]] {
+    const { w, h } = this.walk, [plane, rows] = this.seen.hides ?? [new Uint8Array(w * h), []]
+    return laidOver(plane, rows, this.behind, this.front.mask, w)
+  }
+  /** every pixel that hides him right now, and the brush in his hand counts already */
+  get covering(): Uint8Array {
+    const out = this.covers[0].slice(), s = this.sweep
+    if (s) for (let p = 0; p < out.length; p++) if (s.m[p]) out[p] = s.on ? 255 : 0
+    return out
+  }
+  /** the two files the game reads it out of. nothing as long as there's no map */
+  private async covered(is?: Blob): Promise<Record<string, Blob>> {
+    const [plane, rows] = this.covers, png = await planePng(plane, this.walk.w, this.walk.h), info = await json<Record<string, unknown>>(is ?? (await this.page.file('map/map.json')))
+    return info ? { 'map/occluders.png': png, 'map/map.json': new Blob([saved({ ...info, occluders: rows.map((baseline, i) => ({ id: i + 1, baseline })) })], { type: 'application/json' }) } : {}
   }
 
   /** what is there already, and what still has to be made */
@@ -286,17 +314,19 @@ export class Finish implements Job {
     const { w, h } = await sizeOf(s, pic)
     this.walk = new Paint(w, h, this.plan?.fix?.walk)
     this.block = new Paint(w, h, this.plan?.fix?.block)
+    ;[this.behind, this.front] = [brushed(this.plan?.fix, w, h), new Paint(w, h, this.plan?.fix?.front)]
     this.add = this.plan?.life?.add ?? []
     this.ground = unpatched((own?.extras?.patches ?? []) as Patch[], w, h)
     this.mostly = own?.extras?.ground ?? null
-    this.hosted = kept?.host ?? Finish.hostOf(this.page.map.files)
+    this.hosted = kept?.host ?? Finish.hostOf(this.page.map)
     if (kept) [this.names, this.found, this.fine, this.off, this.gave, this.laid] = [kept.names, kept.found, kept.fine ?? [], new Set(kept.off), kept.gave ?? [], kept.laid ?? {}]
     if (kept) [this.moves, this.lamps] = [kept.moves ?? [], kept.lamps ?? {}]
     this.own = kept?.ground !== 'drawn' && (this.ground.some(Boolean) || !!this.mostly)
     if (drawn && this.guide?.origin) void this.knows({ plan: { ...drawn, edges: this.plan?.edges } as Plan, w, h, origin: this.guide.origin }, info?.spawn)
     const news = !!(levels && info) && unseen.delete(id)
     if (levels && info?.spawn && !old) {
-      if (hides && info.occluders?.length) await this.showHides(await plane(hides), info.occluders.map((o: { baseline: number }) => o.baseline))
+      const rows: number[] = hides ? (info.occluders ?? []).map((o: { baseline: number }) => o.baseline) : []
+      if (rows.length || this.byHand) await this.showHides(...takenOff(rows.length ? await plane(hides!) : new Uint8Array(w * h), rows, kept?.plates ?? rows.length))
       this.showFloor(await plane(levels), { x: info.spawn[0], y: info.spawn[1] }, news)
     }
     const full = await json<AliveJson>((await file('tool/alive.json')) ?? (await file('map/alive.json'))), sheet = await file('map/alive.webp')
@@ -312,7 +342,7 @@ export class Finish implements Job {
     if (!this.builds || this.other || this.rests) return
     if (scene && !gray && kept?.painting !== this.sums.painting && !kept?.origin && this.plan.fix && (await another(scene, this.raw))) {
       this.plan = { ...this.plan, fix: { ...this.plan.fix, walk: undefined, block: undefined, stairs: undefined } }
-      ;[this.walk, this.block, this.fine] = [new Paint(w, h), new Paint(w, h), []]
+      ;[this.walk, this.block, this.behind, this.front, this.fine] = [new Paint(w, h), new Paint(w, h), [], new Paint(w, h), []]
       this.savePlan()
       this.change({ 'plan.json': write(this.plan) })
     }
@@ -337,7 +367,7 @@ export class Finish implements Job {
     // the ground is what the floor on Build is made of, until somebody paints it himself
     if (mine && !this.own && e.grounds.length === this.ground.length && e.grounds.some((v, i) => v !== this.ground[i])) { this.ground = e.grounds.slice(); this.saveGround() }
     const hid = this.seen.hides, open = hid && inFront(hid[0], e)
-    if (mine && hid && open !== hid[0]) { this.keep({ 'map/occluders.png': await planePng(open!, this.walk.w, this.walk.h) }); await this.showHides(open!, hid[1]) }
+    if (mine && hid && open !== hid[0]) { this.seen.hides = [open!, hid[1]]; this.keep({ 'map/occluders.png': await planePng(this.covers[0], this.walk.w, this.walk.h) }); await this.showHides(open!, hid[1]) }
     if (!this.seen.floor) { this.guess = true; this.showFloor(this.whole(e.levels), at || undefined, false) }
     else if (mine && this.stage?.levels && !this.guess) {
       // a floor from before that python has missed
@@ -366,7 +396,7 @@ export class Finish implements Job {
   /** the same spot on every copy of the thing somebody clicked. fifteen torches are one click */
   private twins(p: Omit<Place, 'name'>): Omit<Place, 'name'>[] {
     const { x, y } = p as { x?: number; y?: number }, n = x === undefined || y === undefined ? null : this.thingAt(x, y)
-    if (!n || n.at.length < 2 || n.at.length > 40 || GROWS.includes(n.kind)) return []
+    if (!n || n.at.length < 2 || n.at.length > 40 || GROWS.includes(n.kind) || single(p.kind)) return []
     const far = (a: number[]) => Math.hypot(a[0] - x!, a[1] - y!), own = n.at.reduce((a, b) => (far(b) < far(a) ? b : a)), { w, h } = this.walk
     return n.at.filter((a) => a !== own).map((a) => ({ ...p, x: x! + a[0] - own[0], y: y! + a[1] - own[1] })).filter((q) => q.x > 0 && q.y > 0 && q.x < w && q.y < h && !this.add.some((o) => { const t = o as unknown as { kind: string; x?: number; y?: number }; return t.kind === p.kind && Math.hypot((t.x ?? -99) - q.x, (t.y ?? -99) - q.y) < 5 }))
   }
@@ -396,7 +426,7 @@ export class Finish implements Job {
     this.wake(fresh)
     const w = this.worker
     // somebody who starts it twice only gets it once
-    this.hosted = Finish.hostOf(this.page.map.files)
+    this.hosted = Finish.hostOf(this.page.map)
     void Promise.all([this.host(), this.key().then((key) => workOf(this.page.map.id, key))]).then(([host, was]) => { if (this.worker === w) this.ask({ do: 'open', id: this.page.map.slug, plan: this.clean(), guide: this.guide, raw: this.raw!, drawn: null, host, was }) })
     this.tell()
   }
@@ -444,6 +474,11 @@ export class Finish implements Job {
       const as = moves ? `host/animations/breathing/${moves[1]}/frame_${moves[2].padStart(3, '0')}.png` : still && !still[1].startsWith('busy') ? `host/rotations/${still[1]}.png` : null, b = as && (await this.page.file(n))
       if (as && b) out[as] = b
     }
+    // the people next to him are made the same way, and each of them has a folder of his own
+    for (const { placement: id } of standing(this.page.map)) for (const n of Object.keys(files).filter((f) => f.startsWith(`drafts/${id}/`))) {
+      const [, way, k] = /\/(?:breathing\/)?((?:north|south|east|west)(?:-(?:east|west))?)(?:-(\d+))?\.png$/.exec(n) ?? [], b = way && (await this.page.file(n))
+      if (b) out[`people/${id}/${k ? `animations/breathing/${way}/frame_${k.padStart(3, '0')}` : `rotations/${way}`}.png`] = b
+    }
     if (!files['drafts/host/south.png']) {
       const idea = await json<{ host?: { looks?: string } }>(await this.page.file('idea.json')).catch(() => null), who = whoStands(this.page.map.id, idea?.host?.looks), pic = await standIn(who, this.page.file)
       if (pic) [out['host/rotations/south.png'], this.stands] = [pic, who]
@@ -451,19 +486,22 @@ export class Finish implements Job {
     return out
   }
   /** which pictures of him there are now. when they're others than on the map, he has to go onto it again */
-  private static hostOf(files: Held['map']['files']) { return ['drafts/host/south.png', 'drafts/host/breathing/south-0.png'].map((n) => files[n]?.sha ?? '').join(' ').trim() || 'nobody' }
+  private static hostOf({ files, spots }: Held['map']) { return [['drafts/host/south.png', 'drafts/host/breathing/south-0.png'].map((n) => files[n]?.sha ?? '').join(' ').trim() || 'nobody', standsNow({ files, spots })].join(' ').trim() }
   private hostIs(kept: Kept) {
-    const { files } = this.page.map, now = Finish.hostOf(files)
+    const { files } = this.page.map, now = Finish.hostOf(this.page.map)
     // an island from before this was written down only gets a new one when there's none at all
     return kept.host === undefined ? !!files['map/assets/host/south-0.png'] : kept.host === now
   }
+
+  /** the people next to the host, the way python wants them */
+  private folk() { const all = standing(this.page.map).map((q) => ({ id: q.placement!, at: [q.x, q.y], label: q.label ?? q.name.replaceAll('_', ' '), r: q.r ?? 22 })); return all.length ? all : undefined }
 
   private ask(a: Ask) {
     if (a.do !== 'one') this.owes++
     this.worker?.postMessage(a)
   }
   /** the plan for python. the people and things of an island that was finished before are on its map already */
-  private clean() { return { ...JSON.parse(JSON.stringify({ ...this.plan, ...(this.built && { blocks: this.built }) })), people: undefined, things: undefined, ...(this.plan?.fix?.stairs && { fix: { ...this.plan.fix, stairs: Object.fromEntries(Object.entries(this.plan.fix.stairs).filter(([n]) => !OWN.test(n))) } }) } as Plan }
+  private clean() { return { ...JSON.parse(JSON.stringify({ ...this.plan, ...(this.built && { blocks: this.built }) })), people: this.folk(), things: undefined, ...(this.plan?.fix?.stairs && { fix: { ...this.plan.fix, stairs: Object.fromEntries(Object.entries(this.plan.fix.stairs).filter(([n]) => !OWN.test(n))) } }) } as Plan }
   private broke(wrong: Wrong) {
     this.worker?.terminate()
     this.all = false
@@ -492,7 +530,8 @@ export class Finish implements Job {
       this.all = true
       if (this.waits === 'floor') delete m.files['map/levels.png']
       const hides = m.files['map/occluders.png'] && (await plane(m.files['map/occluders.png'])), open = hides && inFront(hides, this.drawn)
-      if (open && open !== hides) m.files['map/occluders.png'] = await planePng(open, this.walk.w, this.walk.h)
+      if (this.byHand) Object.assign(m.files, await this.covered(m.files['map/map.json']))
+      else if (open && open !== hides) m.files['map/occluders.png'] = await planePng(open, this.walk.w, this.walk.h)
       const { w, h } = this.walk, floor = m.files['map/levels.png'] && (await plane(m.files['map/levels.png'])), now = floor && this.whole(floor)
       if (floor && now) {
         if (now.some((v, i) => v !== floor[i])) m.files['map/levels.png'] = await planePng(now, w, h)
@@ -512,7 +551,8 @@ export class Finish implements Job {
       // a frozen river lies still until somebody says something else
       for (const n of this.names) { const on = this.thingAt((n.box[0] + n.box[2]) / 2, (n.box[1] + n.box[3]) / 2); if (!had.has(n.name) && !/by-hand/.test(n.name) && (on?.still || FROZEN.test(`${n.name} ${on?.name ?? ''}`))) this.off.add(n.name) }
       this.off = new Set([...this.off].filter((n) => this.names.some((q) => q.name === n)))
-      await this.show()
+      if (!this.waits) this.loose = false
+      await this.show(true)
       if (this.waits !== 'alive') for (const p of this.add) { this.coming.delete(p.name); this.stage?.drop(p.name) }
       if (this.fresh && busy) { if (this.stage) this.shown = 0; else unseen.add(this.page.map.id) }
       ;[this.busy, this.awake, this.fresh, this.owes] = [null, this.all ? 'all' : 'life', false, Math.max(0, this.owes - 1)]
@@ -577,6 +617,7 @@ export class Finish implements Job {
     this.gave = [...new Set([...this.gave, ...all.map((a) => a.name)])]
     this.laid = Object.fromEntries(all.map((a) => [a.name, [a.x, a.y]]))
     if (people && (follow(people, spots) || here)) files['map/assets.json'] = new Blob([byLine(people)], { type: 'application/json' })
+    Object.assign(files, await moving((n) => this.page.file(n), map.files, spots, files))
     this.keep({ ...files, 'map/map.json': saved(next), ...(this.gray ? { [GRAY]: saved({ drawing: this.sums.drawing }) } : map.files[GRAY] && { [GRAY]: null }), ...(this.stands ? { [STANDS]: saved({ who: this.stands }) } : map.files[STANDS] && { [STANDS]: null }) }, saved(spots) !== saved(map.spots) ? spots : undefined)
   }
 
@@ -593,7 +634,7 @@ export class Finish implements Job {
   private hosted = ''
   private get kept(): Kept {
     return {
-      ...this.sums, fix: this.waits === 'floor' ? 'new' : this.fixed, names: this.names, off: [...this.off], found: this.found, ...(this.fine.length && { fine: this.fine }), gave: this.gave, laid: this.laid, ...(this.moves.length && { moves: this.moves }), ...(Object.keys(this.lamps).length && { lamps: this.lamps }), ...(!this.own && { ground: 'drawn' as const }), host: this.hosted, ...(this.guide?.origin && { origin: this.guide.origin }),
+      ...this.sums, fix: this.waits === 'floor' ? 'new' : this.fixed, names: this.names, off: [...this.off], found: this.found, ...(this.fine.length && { fine: this.fine }), gave: this.gave, laid: this.laid, ...(this.byHand && this.seen.hides && { plates: this.seen.hides[1].length }), ...(this.moves.length && { moves: this.moves }), ...(Object.keys(this.lamps).length && { lamps: this.lamps }), ...(!this.own && { ground: 'drawn' as const }), host: this.hosted, ...(this.guide?.origin && { origin: this.guide.origin }),
       // it's only done when what moves is there too
       life: this.waits || this.busy || this.due ? 'new' : this.lived,
     }
@@ -648,10 +689,12 @@ export class Finish implements Job {
 
   private savePlan() {
     if (!this.plan) return
-    const { plan } = this, life: Life = { ...plan.life, add: this.add }, fix: NonNullable<OwnPlan['fix']> = { ...plan.fix, walk: this.walk.list(), block: this.block.list() }
+    const { plan } = this, life: Life = { ...plan.life, add: this.add }, fix: NonNullable<OwnPlan['fix']> = { ...plan.fix, walk: this.walk.list(), block: this.block.list(), hide: hidesOf(plan.fix?.hide, this.behind, this.walk.w, this.walk.h), front: this.front.list() }
     if (!life.add?.length) delete life.add
     if (!fix.walk?.length) delete fix.walk
     if (!fix.block?.length) delete fix.block
+    if (!fix.hide?.length) delete fix.hide
+    if (!fix.front?.length) delete fix.front
     if (!fix.stairs) delete fix.stairs
     this.plan = { ...plan, fix, life }
     if (!Object.keys(fix).length) delete this.plan.fix
@@ -669,6 +712,8 @@ export class Finish implements Job {
       const now = this.waits
       if (now === 'floor' ? this.awake === 'all' : this.awake) {
         this.waits = null
+        // what sways is cut along what hides him, so python needs the newest of that
+        if (now === 'alive' && this.loose) return void this.covered().then((files) => this.ask({ do: 'life', plan: this.clean(), files }))
         return this.ask({ do: now === 'floor' ? 'floor' : 'life', plan: this.clean() })
       }
       if (now === 'floor') return this.run(false)
@@ -680,8 +725,8 @@ export class Finish implements Job {
 
   /** everything somebody can change, the way it is right now */
   private asIs(): Undo {
-    const { walk, block, ground, off, add, stage, moves, lamps, own } = this
-    return { walk: walk.copy(), block: block.copy(), stairs: this.plan?.fix?.stairs, corners: this.stairs, ground: ground.slice(), off: [...off], add: [...add], levels: stage?.levels?.slice() ?? null, moves, lamps, own }
+    const { walk, block, behind, front, ground, off, add, stage, moves, lamps, own } = this
+    return { walk: walk.copy(), block: block.copy(), behind, front: front.copy(), stairs: this.plan?.fix?.stairs, corners: this.stairs, ground: ground.slice(), off: [...off], add: [...add], levels: stage?.levels?.slice() ?? null, moves, lamps, own }
   }
   private step() {
     this.undos.push(this.asIs())
@@ -695,7 +740,8 @@ export class Finish implements Job {
     const s = this.stage, u = s && from.pop()
     if (!u || !s) return
     to.push(this.asIs())
-    const pulled = u.stairs !== this.plan?.fix?.stairs, moved = u.walk.mask.some((v, i) => v !== this.walk.mask[i]) || u.block.mask.some((v, i) => v !== this.block.mask[i]), other = u.add.length !== this.add.length
+    const pulled = u.stairs !== this.plan?.fix?.stairs, moved = u.walk.mask.some((v, i) => v !== this.walk.mask[i]) || u.block.mask.some((v, i) => v !== this.block.mask[i]), other = u.add.length !== this.add.length, hid = u.behind !== this.behind || u.front.mask.some((v, i) => v !== this.front.mask[i])
+    if (hid) this.moved(u.behind, u.front)
     for (const p of this.add) if (!u.add.includes(p)) { this.coming.delete(p.name); s.drop(p.name) }
     const ground = u.ground.some((v, i) => v !== this.ground[i])
     ;[this.walk, this.block, this.ground, this.off, this.add, this.moves, this.lamps, this.own] = [u.walk, u.block, u.ground, new Set(u.off), u.add, u.moves, u.lamps, u.own]
@@ -705,6 +751,7 @@ export class Finish implements Job {
     this.savePlan()
     if ((moved || pulled) && u.levels) { s.levels = u.levels; void this.saveFloor() }
     else { void this.show(); this.save() }
+    if (hid) void this.saveHides()
     if (other) this.soon('alive')
     this.tell()
   }
@@ -735,7 +782,8 @@ export class Finish implements Job {
   }
 
   /** a round spot of floor, wall or ground. it shows right away */
-  brush(at: Pt, r: number, with_: 'floor' | 'wall' | Ground | 'none') {
+  brush(at: Pt, r: number, with_: 'floor' | 'wall' | 'behind' | 'front' | Ground | 'none') {
+    if (with_ === 'behind' || with_ === 'front') return this.sweeps(at, r, with_ === 'behind')
     const { stage: s, walk, block } = this, k = GROUNDS.indexOf(with_ as Ground) + 1
     if (!s?.colors || (!s.levels && (with_ === 'floor' || with_ === 'wall'))) return
     const { w, h, colors } = s, levels = s.levels!
@@ -752,6 +800,54 @@ export class Finish implements Job {
           if (levels[p]) { block.set(p, true); levels[p] = 0 }
         } else this.ground[p] = k
       }
+  }
+
+  // ---- what he walks behind ----
+
+  private sweeps(at: Pt, r: number, on: boolean) {
+    const { stage: s } = this, { w, h } = this.walk
+    if (!s?.colors) return
+    this.sweep ??= { on, m: new Uint8Array(w * h), from: at }
+    for (let y = Math.max(0, Math.ceil(at.y - r)); y <= Math.min(h - 1, at.y + r); y++) for (let x = Math.max(0, Math.ceil(at.x - r)); x <= Math.min(w - 1, at.x + r); x++) if ((x - at.x) ** 2 + (y - at.y) ** 2 <= r * r && s.colors[(y * w + x) * 4 + 3] > 127) this.sweep.m[y * w + x] = 1
+  }
+  /** the brush for it went up. it goes on with the thing it started on, and anywhere else it's a new one with a foot of its own */
+  private async sweptOver() {
+    const { sweep, front } = this, { w, h } = this.walk
+    this.sweep = null
+    if (sweep && !sweep.m.some(Boolean)) return void this.undos.pop()
+    if (sweep) {
+      const { on, m, from } = sweep, at = Math.round(from.y) * w + Math.round(from.x), size = m.reduce((n, v) => n + v, 0), next = front.copy()
+      let all = this.behind
+      for (let p = 0; p < m.length; p++) if (m[p]) { if (!on) next.set(p, true); else if (next.mask[p]) next.set(p, false) }
+      if (on) {
+        const both = all.map((q) => ({ q, n: m.reduce((n, v, p) => n + (v && q.on[p] ? 1 : 0), 0) })).sort((a, b) => b.n - a.n)[0], old = all.findLast((q) => q.on[at]) ?? (both?.n > size * 0.2 ? both.q : undefined)
+        const mask = m.map((v, p) => (v || old?.on[p] ? 1 : 0)), [plane, rows] = laidOver(...(this.seen.hides ?? [new Uint8Array(w * h), []] as [Uint8Array, number[]]), all.filter((q) => q !== old), next.mask, w)
+        const foot = footOf(mask, plane, rows, w), piece: Behind = old?.pulled ? { ...old, on: mask, foot: [[foot[0][0], old.foot[0][1]], [foot[1][0], old.foot[1][1]]] } : { name: old?.name ?? nameFor(all), on: mask, foot }
+        all = [...all.filter((q) => q !== old), piece]
+      } else all = all.flatMap((q) => { if (!q.on.some((v, p) => v && m[p])) return [q]; const left = q.on.map((v, p) => (m[p] ? 0 : v)); return left.reduce((n, v) => n + v, 0) > 11 ? [{ ...q, on: left }] : [] })
+      this.moved(all, next)
+    }
+    this.savePlan()
+    await this.saveHides()
+    this.tell()
+  }
+  /** what's his now. when something sways there, python has to cut that again */
+  private moved(behind: Behind[], front: Paint) {
+    const sways = this.stage?.sways, was = this.covers[0]
+    ;[this.behind, this.front] = [behind, front]
+    const now = this.covers[0]
+    if (sways && now.some((v, p) => sways[p] && v !== was[p])) this.loose = true
+  }
+  /** he has its foot in his hand. it only ever goes up and down */
+  foot(name: string, [a, b]: [number, number][]) {
+    this.behind = this.behind.map((q) => (q.name === name ? { ...q, pulled: true as const, foot: [[q.foot[0][0], Math.round(a[1])], [q.foot[1][0], Math.round(b[1])]] as Foot } : q))
+  }
+  private async saveHides() {
+    await this.stage?.hides(...this.covers)
+    if (this.loose) { await this.show(); this.soon('alive') }
+    else if (!this.waits && !this.busy) { clearTimeout(this.timer); this.timer = window.setTimeout(() => void this.check(), CALM) }
+    const files = await this.covered()
+    this.keep({ ...(this.plan && { 'plan.json': write(this.plan) }), ...files })
   }
 
   /** how high the floor next to here is */
@@ -870,7 +966,8 @@ export class Finish implements Job {
   }
 
   /** the brush went up again */
-  async done(what: 'floor' | 'ground') {
+  async done(what: 'floor' | 'ground' | 'behind') {
+    if (what === 'behind') return this.sweptOver()
     if (what === 'ground') { this.own = true; this.saveGround(); return this.save() }
     this.ramps()
     this.savePlan()
@@ -898,11 +995,17 @@ export class Finish implements Job {
   /** what the ground is made of wherever nobody painted anything */
   most(g: Ground) { this.mostly = g; this.own = true; this.saveGround(); this.tell() }
 
-  private async show() {
+  /** answered is when python has just said what it knows */
+  private async show(answered = false) {
     const s = this.stage
     if (s) { s.movers = this.moves; s.beats = beats(this.lit, this.lamps) }
-    if (this.full) await s?.life(this.still(without(this.full, this.names, this.off)), this.sheet)
-    else s?.again()
+    if (!this.full) return s?.again()
+    await s?.life(this.still(without(this.moving, this.names, this.off)), this.sheet)
+    // whatever python hasn't heard about yet goes on moving until it has
+    if (s && (this.waits === 'alive' || (!answered && this.due))) for (const p of this.add) {
+      const now = this.names.some((n) => n.name === p.name) ? null : quick(p, this.full)
+      if (now) await s.add(p.name, now, this.sheet)
+    }
   }
   /** every lamp that's on, and where it hangs */
   private get lit() { return this.names.filter((n) => n.lights?.length && !this.off.has(n.name)).map((n) => ({ name: n.name, at: [(n.box[0] + n.box[2]) / 2, (n.box[1] + n.box[3]) / 2] as [number, number], of: n.lights! })) }
@@ -916,9 +1019,10 @@ export class Finish implements Job {
     }
     return gone.size ? { ...j, sways: j.sways.filter((_, i) => !gone.has(i)) } : j
   }
+  private get moving(): AliveJson { return this.loose ? swaying(this.full!, ...this.covers, this.seen.hides?.[1].length ?? 0, this.front.mask, this.walk.w) : this.full! }
   /** what the game reads: nothing that's off, the lamps with their beat, and whatever turns */
   private game(): AliveJson {
-    const full = this.full!, all = beats(this.lit, this.lamps), lights = all.length ? full.lights.map((l, i) => { const b = all.find((q) => q.of.includes(i)); return b ? { ...l, beat: [b.on, b.every, b.from] } : l }) : full.lights
+    const full = this.moving, all = beats(this.lit, this.lamps), lights = all.length ? full.lights.map((l, i) => { const b = all.find((q) => q.of.includes(i)); return b ? { ...l, beat: [b.on, b.every, b.from] } : l }) : full.lights
     return { ...this.still(without({ ...full, lights }, this.names, this.off)), ...(this.moves.length && { movers: this.moves }) } as AliveJson
   }
 
@@ -1005,10 +1109,33 @@ export class Finish implements Job {
     this.tell()
   }
 
+  /** what's on the island where somebody clicks, for an animal or for leaves */
+  private get on(): On {
+    const s = this.stage!, { w, h } = this.walk, { levels } = s, [plane, rows] = this.seen.hides ?? [], is = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h
+    return {
+      w, h, solid: (x, y) => s.solid({ x, y }), floor: (x, y) => (is(x, y) && levels?.[y * w + x]) || 0, row: (x, y) => (is(x, y) && plane && rows?.[plane[y * w + x] - 1]) || 0,
+      trees: this.names.filter((n) => n.sways?.length && wordFor(n.kind) === 'Tree').map((n) => n.box),
+    }
+  }
+  /** the place where his leaves or his snow come down, corner by corner */
+  reach(name: string): [number, number][] | null {
+    const p = this.add.find((q) => q.name === name), [a, b, c, d] = p?.box ?? [0, 0, 0, 0]
+    return p?.over ?? (p?.kind === 'snow' && p.box ? [[a, b], [c, b], [c, d], [a, d]] : null)
+  }
+  /** a cat, a bird, pigeons, sparks, leaves or snow. from is where he clicked, and to is where he let go */
+  puts(way: Small, from: Pt, to: Pt) {
+    const p = this.stage && small(way, [from.x, from.y], [to.x, to.y], this.on)
+    if (p) return void this.put(p)
+    this.empty = way
+    this.tell()
+  }
+
   /** something new that moves or glows. it's there at once, and python makes it nicer */
   async put(p: Omit<Place, 'name'>) {
     this.step()
     this.empty = null
+    // the game knows one place where it snows
+    if (p.kind === 'snow') for (const q of this.add.filter((q) => q.kind === 'snow')) { this.add = this.add.filter((o) => o !== q); this.stage?.drop(q.name); if (this.names.some((n) => n.name === q.name)) { this.off.add(q.name); void this.show() } }
     const all = [p, ...this.twins(p)].map((p) => {
       let n = 1
       while (this.add.some((q) => q.name === `${p.kind}-by-hand-${n}`) || this.names.some((q) => q.name === `${p.kind}-by-hand-${n}`)) n++

@@ -86,5 +86,5 @@ export const scaled = (parts: Part[], k: number): Part[] =>
 /** all parts turned round the middle of the thing. only shapes can do that */
 export const spun = (parts: Part[], by: number): Part[] => {
   const a = (by * Math.PI) / 180, [c, s] = [Math.cos(a), Math.sin(a)]
-  return parts.map((p) => (p.at ? { ...p, at: [tidy(p.at[0] * c - p.at[1] * s), tidy(p.at[0] * s + p.at[1] * c), p.at[2]], turn: (((p.turn ?? 0) + by) % 360 + 360) % 360 } : p))
+  return parts.map((p) => (p.at ? { ...p, at: [tidy(p.at[0] * c - p.at[1] * s), tidy(p.at[0] * s + p.at[1] * c), p.at[2]], ...(p.painted ? {} : { turn: (((p.turn ?? 0) + by) % 360 + 360) % 360 }) } : p))
 }

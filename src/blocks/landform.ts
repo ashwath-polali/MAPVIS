@@ -52,7 +52,7 @@ function frontRight(p: Line): { q: Pt; out: Pt } {
 
 const FINE = 4
 /** cuts shapes out of a piece of land. every question gets the spot and how far it is from the edge */
-function cutter(p: Line) {
+export function cutter(p: Line) {
   const x0 = Math.min(...p.map((q) => q[0])) - 1, y0 = Math.min(...p.map((q) => q[1])) - 1
   const w = Math.ceil((Math.max(...p.map((q) => q[0])) - x0 + 1) * FINE), h = Math.ceil((Math.max(...p.map((q) => q[1])) - y0 + 1) * FINE), m = new Mask(w, h)
   fillPoly(m, p.flatMap((q) => [even((q[0] - x0) * FINE), even((q[1] - y0) * FINE)]))
@@ -72,7 +72,7 @@ function cutter(p: Line) {
 }
 
 /** always the same number for the same line */
-const seedOf = (p: Line) => Math.floor(Math.abs((p[0][0] - p[p.length >> 1][0]) * 7.3 + (p[0][1] - p[p.length >> 1][1]) * 3.1))
+export const seedOf = (p: Line) => Math.floor(Math.abs((p[0][0] - p[p.length >> 1][0]) * 7.3 + (p[0][1] - p[p.length >> 1][1]) * 3.1))
 
 /** rock along the back of a floor: a high shoulder on one side and a lower one on the other, each with a ledge in front. the middle stays open for the big thing */
 export function backOf(b: Block, plan: Pick<Plan, 'nature'>, floor = b.h ?? 4, tall = 1): Block[] {

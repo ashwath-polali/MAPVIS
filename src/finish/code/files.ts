@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { IslandPage } from '../../app/island.ts'
 import { codeOf } from '../../app/play.ts'
 import type { File } from '../game/asks.ts'
@@ -73,13 +73,19 @@ export const yearsOf = (map: IslandPage['map']) => Math.max(1, Math.min(4, map.y
 /** the scene of a school year. the first one has the name every scene had before there were four */
 export const sceneOf = (year: number) => (year > 1 ? `tool/stage-${year}.json` : 'tool/stage.json')
 
-/** the scenes of all school years. one file of code can play all of them, so a name is fine when it stands on any of them */
-export function useScenes({ map, file }: Of): Kept[] {
-  const [all, set] = useState<Kept[]>([]), names = [1, 2, 3, 4].map(sceneOf).filter((n) => map.files[n]), sums = names.map((n) => map.files[n].sha).join()
+/** the scene of every school year that has one, and which year that is */
+export interface Scene { year: number; kept: Kept }
+export function useYears({ map, file }: Of): Scene[] {
+  const [all, set] = useState<Scene[]>([]), years = [1, 2, 3, 4].filter((y) => map.files[sceneOf(y)]), sums = years.map((y) => `${y} ${map.files[sceneOf(y)].sha}`).join()
   useEffect(() => {
     let gone = false
-    void Promise.all(names.map(async (n) => read((await (await file(n))?.text()) ?? null))).then((k) => gone || set(k), () => {})
+    void Promise.all(years.map(async (year) => ({ year, kept: read((await (await file(sceneOf(year)))?.text()) ?? null) }))).then((k) => gone || set(k), () => {})
     return () => { gone = true }
   }, [map.id, sums])
   return all
+}
+/** the scenes of all school years. one file of code can play all of them, so a name is fine when it stands on any of them */
+export function useScenes(of: Of): Kept[] {
+  const all = useYears(of)
+  return useMemo(() => all.map((s) => s.kept), [all])
 }

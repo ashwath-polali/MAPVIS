@@ -32,7 +32,8 @@ function quarter(p: Part): Part {
     const [x0, y0, z0, x1, y1, z1] = p.box
     out.box = [round(-y1), round(x0), z0, round(-y0), round(x1), z1]
   }
-  if (p.shape) out.turn = ((p.turn ?? 0) + 90) % 360 || undefined
+  // a painted picture always looks at us
+  if (p.shape && !p.painted) out.turn = ((p.turn ?? 0) + 90) % 360 || undefined
   return out
 }
 

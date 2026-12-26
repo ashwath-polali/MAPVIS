@@ -6,7 +6,7 @@ import { read, sorry } from '../blocks/file.ts'
 import type { Found } from '../blocks/helper.ts'
 import type { Block, Plan } from '../blocks/plan.ts'
 import { stepOf } from './steps.ts'
-import { Chosen, goneIs, Place, Photo, Whole, Natures, percent } from './Chosen.tsx'
+import { Chosen, goneIs, Place, Photo, Whole, Lands, Natures, percent } from './Chosen.tsx'
 import { DrawOn, Side, type Onto } from './Side.tsx'
 import { sentTo } from './sent.ts'
 import { sendTo, useErrand } from '../finish/wrong.ts'
@@ -52,6 +52,8 @@ interface Props {
   changed?: (plan: Plan) => void
   /** his other islands, for the box behind Open */
   yours?: () => Promise<Yours[]>
+  /** the panel for a thing out of somebody's words. the page around it has it, because that one knows the painter */
+  fromWords?: (stage: Stage, text: string, say: (text: string | null) => void) => ReactNode
   /** more buttons next to undo */
   children?: ReactNode
 }
@@ -62,10 +64,13 @@ const NOW = ['big', 'broken']
 /** something a painter could start with */
 
 /** everything it takes to draw an island: the ocean, the tools, the shelf and what the hints say. a page only puts it in its place */
-export function Build({ desk, covered, may = true, finished = false, idea = null, says = '', heard, own: given, keeps, here, over, changed, yours, children }: Props) {
+export function Build({ desk, covered, may = true, finished = false, idea = null, says = '', heard, own: given, keeps, here, over, changed, yours, fromWords, children }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null), sea = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null), photo = useRef<HTMLInputElement>(null), tell = useRef(changed), known = useRef<string[]>([]), done = useRef(finished), trick = useRef('')
   const about = useRef<Plan | null>(null)
   const [stage, setStage] = useState<Stage>(), [, again] = useReducer((n: number) => n + 1, 0), [found, setFound] = useState<Found>({ hints: [], goals: [] }), [own, setOwn] = useState(kept), [said, say] = useState(''), /** the name of a thing somebody draws on paper right now */ [sheet, setSheet] = useState<{ called: string; at: [number, number]; size: [number, number]; outline?: [number, number][] } | null>(null), /** the side the Paint page sent him to */ [flat, setFlat] = useState<Onto | null>(null), [took, setTook] = useState(false), [opened, setOpened] = useState(false), [put, putAway] = useState<string[]>([]), [keys, keysBox] = useKeys(ON_BUILD), [menu, setMenu] = useState<[number, number] | null>(null)
+  /** what somebody wants from the painter. it's his until he closes it, also when he builds something else in between */
+  const [typed, setTyped] = useState<string | null>(null), asking = !!stage && !!fromWords && typed !== null && !stage.hands.chosen.length && !stage.view.tracing && !stage.place
+  const openWords = fromWords && ((called = '') => { stage!.hands.choose([]); stage!.pick({ tool: 'shape', shape: null, called: '' }); setTyped(called || typed || '') })
   tell.current = changed
   done.current = finished
   useEffect(() => {
@@ -161,15 +166,16 @@ export function Build({ desk, covered, may = true, finished = false, idea = null
         <>
           <Tools now={stage.picked} pick={pick} grabs={stage.grabs} hand={(on) => stage.hand(on)} />
           <Panel className={things ? 'things' : 'on-it'} tabs={[['list', 'On the map'], ['things', 'Things']]} now={things ? 'things' : 'list'} pick={(id) => pick({ tool: id === 'things' ? 'things' : 'move' })}>
-            {things ? <Things now={stage.picked} own={given ?? own} pick={pick} put={(blocks, name) => stage.drop(blocks, name)} draw={(called) => pick({ tool: 'shape', shape: SHEET, called })} /> : <List stage={stage} />}
+            {things ? <Things now={stage.picked} own={given ?? own} pick={pick} put={(blocks, name) => stage.drop(blocks, name)} words={openWords} draw={(called) => pick({ tool: 'shape', shape: SHEET, called })} /> : <List stage={stage} />}
           </Panel>
-          <Ways now={stage.picked} pick={pick} flows={natureOf(hands!.plan).flows} draw={() => pick({ tool: 'shape', shape: SHEET, called: '' })}>
+          <Ways words={openWords && (() => openWords())} asking={asking} now={stage.picked} pick={pick} flows={natureOf(hands!.plan).flows} draw={() => pick({ tool: 'shape', shape: SHEET, called: '' })}>
             {stage.picked.tool === 'move' && <Pick pic={SIGNS.turn} tip="The whole map, a quarter further" off={!some} go={() => stage.turn()}>Turn the map</Pick>}
             {stage.picked.tool === 'move' && <Pick pic={SIGNS.photo} tip="A photo to draw after. Drop one on the sea." on={stage.view.tracing} go={() => (stage.view.trace ? stage.tracing(!stage.view.tracing) : photo.current?.click())}>Trace a picture</Pick>}
           </Ways>
-          <Panel right className="chosen" title={hands!.chosen.length ? undefined : stage.view.tracing ? 'Photo to trace' : stage.place === 'host' ? 'Host' : stage.place === 'game' ? 'Game' : 'The map'}>
+          <Panel right className="chosen" title={hands!.chosen.length ? undefined : asking ? 'From words' : stage.view.tracing ? 'Photo to trace' : stage.place === 'host' ? 'Host' : stage.place === 'game' ? 'Game' : 'The map'}>
             {stage.view.tracing && <Photo stage={stage} />}
-            {!walking && !stage.view.tracing && hands!.chosen.length === 0 && !stage.place && (some ? <Whole stage={stage} fit={fit} /> : <Part name="What is it made of?"><Natures stage={stage} /></Part>)}
+            {!walking && asking && fromWords!(stage, typed!, setTyped)}
+            {!walking && !asking && !stage.view.tracing && hands!.chosen.length === 0 && !stage.place && (some ? <Whole stage={stage} fit={fit} /> : <><Part name="What kind of land?"><Lands stage={stage} /></Part><Part name="What is it made of?"><Natures stage={stage} /></Part></>)}
             {!walking && !stage.view.tracing && hands!.chosen.length === 0 && stage.place && <Place stage={stage} name={stage.place} />}
             {!walking && hands!.chosen.length > 0 && <Chosen stage={stage} gone={gone} keep={keeps ?? ((name: string, blocks: Block[]) => setOwn(keep(name, blocks)))}><DrawOn hands={hands!} /></Chosen>}
           </Panel>

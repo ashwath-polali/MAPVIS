@@ -30,7 +30,7 @@ const dot = (a: Spot3, b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2]
 export const placeOf = (s: Solid, go: (p: Spot3) => Spot3) => (u: number, k: number, v: number): Spot3 => go(s.lies ? [u - 0.5, 0.5 - k, 0.5 + v / s.size[2]] : [u - 0.5, v / s.size[1], k])
 
 /** draws it pixel by pixel, and gives where it stops him */
-export function drawn(pen: Pen, s: Solid, x: number, y: number, z: number, c: Color, more: { cap?: Color; lit?: boolean; looks?: Record<string, Look> } = {}): Line[] {
+export function drawn(pen: Pen, s: Solid, x: number, y: number, z: number, c: Color, more: { cap?: Color; lit?: boolean; looks?: Record<string, Look>; air?: Line[] } = {}): Line[] {
   const go = standing(s, x, y, z), swell = swellOf(s), { wide, high, thick } = boxOf(s), half = thick / 2, flat = !!s.flat && s.shape === 'drawn'
   const at = placeOf(s, go)
   const o = at(0, 0, 0), way = (p: Spot3): Spot3 => [p[0] - o[0], p[1] - o[1], p[2] - o[2]], across = way(at(1, 0, 0)), up = way(at(0, 1, 0)), out = way(at(0, 0, 1))
@@ -86,7 +86,7 @@ export function drawn(pen: Pen, s: Solid, x: number, y: number, z: number, c: Co
       if (edgy && !c && !more.lit) pen.dot(px, py, hit, (tones[sun > 0 ? 9001 : 9000] ??= pen.tone(edge, 0.25, sun > 0 ? 0.55 : -0.25)), THING, false, sun > 0 ? 1 : 0)
     }
   if (!more.lit) shadows(pen, s, swell, at, half, flat)
-  return feet(s, swell, at, half, flat, z)
+  return feet(s, swell, at, half, flat, z, more.air)
 }
 
 type At = (u: number, k: number, v: number) => Spot3
@@ -115,14 +115,14 @@ function slices(swell: Swell, k: number, half: number, flat: boolean): Line[] {
   })
 }
 
-/** where it stands. a gate has two feet, so somebody can walk through it */
-function feet(s: Solid, swell: Swell, at: At, half: number, flat: boolean, z: number): Line[] {
+/** where it stands. a gate has two feet, so somebody can walk through it. air gets the ground under what's over his head */
+function feet(s: Solid, swell: Swell, at: At, half: number, flat: boolean, z: number, air?: Line[]): Line[] {
   if (s.lies) return at(0, 0, -half)[2] < z + HEAD ? pieces(s, half).filter((p) => p.length > 2).map((p) => p.map(([u, k]): Pt => [at(u, k, 0)[0], at(u, k, 0)[1]])) : []
   const out: Line[] = []
   for (let k = 0.5 / 24; k < 1; k += 1 / 24)
     for (const q of slices(swell, k, half, flat)) {
       const p = q.map(([u, v]) => at(u, k, v))
-      if (p.some((v) => v[2] < z + HEAD)) out.push(p.map(([x, y]) => [x, y]))
+      ;(p.some((v) => v[2] < z + HEAD) ? out : air)?.push(p.map(([x, y]) => [x, y]))
     }
   return out
 }

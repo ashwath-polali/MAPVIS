@@ -51,3 +51,6 @@ alter table users add column if not exists game_key text unique;
 -- when a program last got the maps with that key, so whoever owns them sees that it works
 alter table groups add column if not exists game_at timestamptz;
 alter table users add column if not exists game_at timestamptz;
+
+-- a yes can be about one giant thing out of somebody's words, before the island gets painted. then these are the words
+alter table reviews add column if not exists thing text;

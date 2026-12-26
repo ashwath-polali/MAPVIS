@@ -4,6 +4,7 @@ import math
 import numpy as np
 
 from blocks import Drawing, Wrong, strip
+from fit import outline
 from scene import STEP, THING, TOP, Scene
 
 WALK, LIP, WET, FALL = 1, 2, 4, 8
@@ -70,7 +71,8 @@ class Handed(Drawing):
         shapes = [p for p in b.get('parts', []) if 'shape' in p]
         plain = {**b, 'parts': [p for p in b['parts'] if 'shape' not in p]} if shapes else b
         quiet, many, sure = self.s, len(self.things), len(self.places)
-        real = b['kind'] == 'roof' or any(p.get('hangs') for p in b.get('parts', []))
+        real = b['kind'] == 'roof' or any(p.get('hangs') for p in plain.get('parts', []))
+        hung = bool(shapes) and all(p.get('hangs') for p in b['parts'])
         if real:
             # what hangs from a crane and what holds a roof up can only be told apart by drawing it
             self.s = Scene(self.size, quiet.middle, self.seed)
@@ -86,11 +88,19 @@ class Handed(Drawing):
             return
         t = self.things[many]
         t['b'] = b
-        if shapes and (t['high'] or b.get('solid', True)):
-            k = 'over' if t['high'] else 'solid'
+        over = str(b['who']) in self.got['over'] and str(b['who']) not in self.got['solid']
+        if shapes and (over or t['high'] or b.get('solid', True)):
+            k = 'over' if over or t['high'] else 'solid'
             t[k] = [np.array(q, float) for q in self.got[k].get(str(b['who']), [])]
+            if over and 'z' in b:
+                # its height counts from the sea, and its foot is on the ground under it
+                t['b'], t['high'] = {**b, 'on': t['z'] - (self.ground(*b['at']) or 0)}, True
         if b['kind'] == 'fence' and str(b['who']) in self.got['solid']:
             t['solid'] = [np.array(q, float) for q in self.got['solid'][str(b['who'])]]
+        if hung and len(line := outline(thing(self, b['who']))) > 2:
+            # cloth, a net or a flag. it sways from its upper edge down
+            self.t = t
+            self.place('banner', *line[0], outline=line, hangs=True)
         for p in shapes:
             if p.get('lit') and len(p.get('at', [])) == 3:
                 x, y = b['at']

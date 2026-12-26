@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import type { IslandPage } from '../app/island.ts'
-import { cleaned, tight } from './cut.ts'
+import { alone, cleaned, tight } from './cut.ts'
 import { SHELF } from './keep.ts'
 import { OTHER, WAYS, type Kind } from './orders.ts'
 import { canvasOf, imageOf, pixOf, type Pix } from './pics.ts'
@@ -28,7 +28,7 @@ export function Shelf({ kind, job, files, pick, choose, things, island, open, se
   if (kind === 'things') {
     // the painter makes a few of each. a click on one shows all of them, as big as they fit, because a broken face can't be seen at the size of the game
     const all = open && job ? job.pictures.filter((p) => p.part === open) : []
-    if (all.length) return <Tries key={open} urls={all.map((p) => p.url)} now={pick(open) % all.length} take={(n) => { if (n !== null) choose(n, open); setOpen('') }} />
+    if (all.length) return <Tries key={open} whole={!!all[0].whole} urls={all.map((p) => p.url)} now={pick(open) % all.length} take={(n) => { if (n !== null) choose(n, open); setOpen('') }} />
     const names = [...new Set([...(job?.pictures.length && job.state !== 'painting' ? job.pictures.map((p) => p.part) : things.length ? things.map((t) => t.name) : artOf(files))])], many = Math.max(names.length, 3), cols = many <= 4 ? many : many <= 12 ? Math.min(5, Math.ceil(many / 2)) : many <= 24 ? 6 : many <= 32 ? 8 : 9
     return (
       <div className={`middle things${many > 12 ? ' small' : ''}`} style={{ '--cols': cols } as CSSProperties}>
@@ -36,7 +36,7 @@ export function Shelf({ kind, job, files, pick, choose, things, island, open, se
           const tries = job?.pictures.filter((p) => p.part === name) ?? [], n = tries.length ? pick(name) % tries.length : 0, url = tries[n]?.url ?? (job ? undefined : files[`art/${name}.png`]?.url)
           return (
             <button key={name} className={`thing${url ? ' there' : job?.state === 'painting' ? ' soon' : ''}`} style={{ animationDelay: `${i * 70}ms` }} disabled={!tries.length} onClick={() => setOpen(name)}>
-              {url ? <Cut key={url} url={url} /> : <i />}
+              {url ? <Cut key={url} url={url} whole={tries[n] ? !!tries[n].whole : undefined} /> : <i />}
               {tries.length > 1 && tries.length < 6 && <span className="pips">{tries.map((_, k) => <s key={k} className={k === n ? 'now' : ''} />)}</span>}
               {name.trim() && <b className="n">{name}{tries.length > 5 && <span>{n + 1}/{tries.length}</span>}</b>}
             </button>
@@ -78,11 +78,11 @@ function Faces({ job, pick, choose }: { job: Job; pick: Props['pick']; choose: P
 }
 
 /** every try of one thing, with the same number of pixels on the screen for each painted one */
-function Tries({ urls, now, take }: { urls: string[]; now: number; take: (n: number | null) => void }) {
+function Tries({ urls, now, take, whole }: { urls: string[]; now: number; take: (n: number | null) => void; /** it fills everything, so there's nothing to cut away around it */ whole: boolean }) {
   const [all, setAll] = useState<{ src: string; w: number; h: number }[]>(), win = useWindow(), box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let gone = false
-    void Promise.all(urls.map(async (u) => { const t = tight(cleaned(await pixOf(u))); return { src: canvasOf(t).toDataURL(), w: t.width, h: t.height } })).then((a) => { if (!gone) setAll(a) }).catch(() => {})
+    void Promise.all(urls.map(async (u) => { const t = alone(await pixOf(u), whole); return { src: canvasOf(t).toDataURL(), w: t.width, h: t.height } })).then((a) => { if (!gone) setAll(a) }).catch(() => {})
     return () => { gone = true }
   }, [urls.join()])
   useEffect(() => { if (all) (box.current?.children[now] as HTMLElement | undefined)?.focus({ preventScroll: true }) }, [!!all])
@@ -159,11 +159,11 @@ function Trophies({ job, pick, choose, kept, gift, give }: { job: Job | null | u
 }
 
 /** a thing without what's behind it, the way it's in the game */
-function Cut({ url, most }: { url: string; most?: [number, number] }) {
+function Cut({ url, most, whole }: { url: string; most?: [number, number]; whole?: boolean }) {
   const [src, setSrc] = useState<{ url: string; w: number; h: number }>()
   useEffect(() => {
     let gone = false
-    void pixOf(url).then((p) => { const t = tight(cleaned(p)); if (!gone) setSrc({ url: canvasOf(t).toDataURL(), w: t.width, h: t.height }) }).catch(() => {})
+    void pixOf(url).then((p) => { const t = most ? tight(cleaned(p)) : alone(p, whole); if (!gone) setSrc({ url: canvasOf(t).toDataURL(), w: t.width, h: t.height }) }).catch(() => {})
     return () => { gone = true }
   }, [url])
   return src ? <img className={`pixels${most && (src.w > most[0] || src.h > most[1]) ? ' big' : ''}`} src={src.url} alt="" style={{ aspectRatio: `${src.w} / ${src.h}`, '--k': src.w } as CSSProperties} /> : <i />

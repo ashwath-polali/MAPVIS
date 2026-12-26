@@ -31,7 +31,7 @@ export function Pop({ at, close, children, wide = 248, className = '' }: { at: D
   return createPortal(<><div className="gp-shade" onPointerDown={(e) => { e.preventDefault(); close() }} onContextMenu={(e) => e.preventDefault()} /><div className={`p-frame p-pop gp-pop ${className}`} ref={box} style={{ width: wide }}>{children}</div></>, document.body)
 }
 
-export type Choice = { kind: 'who' | 'thing'; look: string } | { kind: 'piece'; piece: Piece; /** more than one of his island, as one thing */ many?: true } | { kind: 'box' | 'draw'; name: string } | { kind: 'thor' | 'words' | 'button' | 'wall' | 'plain' | 'bar' | 'line' }
+export type Choice = { kind: 'who' | 'thing'; look: string } | { kind: 'piece'; piece: Piece; /** more than one of his island, as one thing */ many?: true } | { kind: 'box' | 'draw'; name: string } | { kind: 'thor' | 'words' | 'button' | 'wall' | 'plain' | 'bar' | 'line' | 'light' }
 type One = { key: string; name: string; more?: string } & ({ is: 'who' | 'thing' | 'own'; look: string } | { is: 'piece'; piece: Piece })
 
 /** the parts Build has on its shelf work in a game too, so a tree is a tree on both pages */
@@ -60,7 +60,7 @@ export function Pictures_({ at, close, mine, island, people, thor, adds, choose,
   const [marked, mark] = useState<string[]>([]), [who, setWho] = useState(!!people), [said, setSaid] = useState(''), [kept, setKept] = useState<One[]>([]), stop = useCallback(close, []), name = asName(said)
   useEffect(() => { let gone = false; void ownThings().then((all) => { if (!gone) setKept(all.map((k) => ({ key: `kept ${k.id}`, is: 'piece', name: k.name, piece: { name: k.name, blocks: k.blocks } }))) }, () => {}); return () => { gone = true } }, [])
   const parts = useMemo((): [string, One[]][] => {
-    if (who) return [['', (CAST.students as string[]).map((look) => ({ key: look, is: 'who', name: look.replaceAll(/[_-]/g, ' '), look }))]]
+    if (who) return ([['Students', CAST.students], ['Grown ups, family and dancers', CAST.family]] as [string, string[]][]).map(([title, all]) => [title, all.map((look) => ({ key: look, is: 'who', name: look.replaceAll(/[_-]/g, ' '), look }))])
     const own = Object.keys(mine).filter((n) => n !== 'stage' && !/-\d+$/.test(n))
     // what somebody took once keeps its place, or the next click hits its neighbor
     const isle = new Set(island.map((p) => nameFor(p.name)))
@@ -81,6 +81,7 @@ export function Pictures_({ at, close, mine, island, people, thor, adds, choose,
         <button type="button" onClick={() => choose({ kind: 'button' })}><i className="gp-butt" />Button</button>
         <button type="button" data-tip="It fills and empties, like a line that gets tight" onClick={() => choose({ kind: 'bar' })}><i className="gp-bar" />Bar</button>
         <button type="button" data-keys="L" data-tip="Line" onClick={() => choose({ kind: 'line' })}><i className="gp-rope" />Line</button>
+        <button type="button" data-tip="For a lamp or a window that's painted, when it's dark" onClick={() => choose({ kind: 'light' })}><i className="gp-bulb" />Light</button>
         <button type="button" data-keys="W" data-tip="Wall" onClick={() => choose({ kind: 'wall' })}><img src="/icons/wall.png" alt="" />Wall</button>
         <button type="button" onClick={() => choose({ kind: 'draw', name: '' })}><img src="/icons/shape-drawn.png" alt="" />Draw it</button>
       </div>}

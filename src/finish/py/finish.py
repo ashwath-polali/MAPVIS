@@ -70,6 +70,12 @@ class Steps(fit.Fit):
     def feet(self):
         self.keep('feet')
         super().feet()
+        for t in self.things:
+            # a long thing that stands on one end only, like a spine. past its feet it stands where it goes over the ground
+            air = self.d.got['over'].get(str(t['who'])) if t.get('foot') and 'over' not in t else None
+            if air:
+                front, had = self.standing_line({**t, 'solid': [np.array(q, float) for q in air], 'posts': []})[1], [x for x, _ in t['foot']]
+                t['foot'] = sorted(t['foot'] + [(int(x), int(front[x])) for x in np.nonzero(~np.isnan(front))[0] if not had[0] - 2 <= x <= had[-1] + 2])
 
     def walkable(self):
         self.keep('walkable')
@@ -245,13 +251,21 @@ class Seen(list):
         self.isle.now = before
 
 
+# red, orange and gold, for leaves on an island where nothing has the color of one
+FALL = np.array([(178, 82, 40), (214, 120, 48), (232, 164, 62)])
+
+
 class Marked(breathe.Island):
     """an island that knows afterwards which light and which water came from where"""
 
     def __init__(self, name, folder, without=()):
         super().__init__(name, folder)
         self.by, self.now = {}, None
-        self.places = Seen([q for q in self.places if q.get('name') not in without], self)
+        self.places = Seen([{**q, 'box': q['falls']} if q['kind'] == 'snow' else q for q in self.places if q.get('name') not in without], self)
+
+    def fixed(self, places):
+        """it can snow over the whole island. the box of that isn't a thing, and the windows and flowers under it still have to be found"""
+        return [{**{k: v for k, v in q.items() if k != 'box'}, 'falls': q['box']} if q['kind'] == 'snow' else q for q in super().fixed(places)]
 
     def all(self):
         self.claim()
@@ -259,8 +273,61 @@ class Marked(breathe.Island):
         self.sway()
         self.pour()
         self.shine()
+        self.fallen()
         self.smoke()
         self.extras()
+        self.small()
+
+    def fallen(self):
+        """the game can't go on with leaves that have no color or no spot to start from"""
+        mv, places = self.mv, self.places
+        common = mv.common
+
+        def colors(m, n):
+            got = common(m, n)
+            return got if any(c @ breathe.LUM > 50 for c in got) else FALL
+        mv.common = colors
+        for q in places:
+            if q['kind'] == 'leaves':
+                self.places, n = [q], len(mv.drift)
+                super().fallen()
+                self.places, new = places, mv.drift[n:]
+                mv.drift[n:] = [d for d in new if d['from'] and d['cells']]
+                if len(mv.drift) > n:
+                    self.by.setdefault(q.get('name'), {})['loose'] = [n]
+        del mv.common
+
+    def animals(self):
+        """the game lets out one bird for two spots, and three at the most. whoever clicked once wants to see one, so his bird brings a second spot along"""
+        homes = super().animals()
+        of = lambda kind: [q for q in self.places if q['kind'] == kind]
+        for k, kind in (('gulls', 'perch'), ('cats', 'cat'), ('pigeons', 'pigeons')):
+            for i, q in enumerate(of(kind)):
+                self.by.setdefault(q.get('name'), {})[k] = [i]
+        birds = of('perch')
+        for q in [q for q in birds if 'next' in q][:max(0, 2 * min(len(birds), 3) - len(birds))]:
+            self.by[q.get('name')]['gulls'].append(len(homes['gulls']))
+            homes['gulls'].append([*q['next'], *([q['foot'][1]] if 'foot' in q else [])])
+        return homes
+
+    def small(self):
+        """the animals, the sparks, the leaves and the snow can be clicked too"""
+        for q in self.places:
+            k, name, x, y = q['kind'], q.get('name'), q.get('x', 0), q.get('y', 0)
+            if k == 'snow' or k == 'leaves' and 'loose' in self.by.get(name, {}):
+                at = q['box'] if k == 'snow' else breathe.outline_box(q['over'])
+                x, y = (at[0] + at[2]) // 2, (at[1] + at[3]) // 2
+                box = [x - 8, y - 8, x + 8, y + 8]
+                if k == 'snow':
+                    self.by.setdefault(name, {})['snow'] = [0]
+            elif k == 'pigeons':
+                a, b, c, d = breathe.outline_box(q['spots'])
+                box = [a - 5, b - 9, c + 5, d + 2]
+            elif k in ('cat', 'perch', 'embers', 'welder'):
+                box = [x - 7, y - 12, x + 7, y + 2]
+            else:
+                continue
+            self.marks.append((name, k, [int(v) for v in box]))
 
     def names(self):
         """every place with the box it can be tapped on"""

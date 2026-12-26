@@ -65,7 +65,7 @@ export function Isle({ shown, pins, choose, came, wide, low, near, frame, pick, 
     if (!to || (mode !== 'comes' && mode !== 'both')) return
     sharp(right.current!, canvasOf(to), w, h)
     if (mode === 'both' || !from) { cut(0); return came(key) }
-    if (seenAll().includes(key)) { cut(50); return came(key) }
+    if (seenAll().includes(key)) { cut(near ? 0 : 50); return came(key) }
     came('')
     const still = still_(), fresh = part ? news(from, to) : null, some = fresh && new Repaint(from, to, fresh), all = part ? null : new Reveal(from, to, undefined, island ? 1 : 0.8), on = easel(), long = some?.long ?? all?.long ?? 0
     let id = 0, start = 0, sweeps = 0, half = false
@@ -104,6 +104,15 @@ export function Isle({ shown, pins, choose, came, wide, low, near, frame, pick, 
     id = requestAnimationFrame(step)
     return () => { cancelAnimationFrame(id); setPlays(false) }
   }, [to, key, mode === 'comes', mode === 'both'])
+
+  // something nobody drew stands in the light, and on the drawing there's only water in the same place
+  const shine = near?.lit
+  useEffect(() => {
+    if (!shine || plays || !to || !from) return
+    const both_ = (f: (p: Pix) => Pix) => { if (right.current) sharp(right.current, canvasOf(f(to)), w, h); if (left.current) sharp(left.current, canvasOf(f(from)), w, h) }
+    both_((p) => light(p, shine))
+    return () => both_((p) => p)
+  }, [shine, plays, to, from, w, h])
 
   // from close by. on every thing the line goes over it once and back, so somebody sees what they drew and what it turned into
   useEffect(() => {

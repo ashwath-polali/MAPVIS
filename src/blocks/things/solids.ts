@@ -78,6 +78,12 @@ export function standing(s: Solid, x: number, y: number, z: number): (p: Spot3) 
   }
 }
 
+/** the ground under a shape that hangs, however high it is. he goes behind it there, and never bumps into it */
+export function under(s: Solid, x: number, y: number, z: number): Line {
+  const go = standing(s, x, y, z)
+  return hull([0, 1].flatMap((c) => [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([a, b]) => go([a, b, c]))).map((v) => [v[0], v[1]]))
+}
+
 /** draws a shape and gives where it stops him */
 export function solid(pen: Pen, s: Solid, x: number, y: number, z: number, c: Color, more: { cap?: Color; ribs?: Color; lit?: boolean; looks?: Record<string, Look> } = {}): Line {
   const go = standing(s, x, y, z), low: Spot3[] = [], { cap, ribs, lit = false, looks } = more, flat = sidesOf(s)

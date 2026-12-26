@@ -1,3 +1,4 @@
+import { inGate } from '../blocks/painted.ts'
 import { PAPER, STEP, THING, TOP } from '../blocks/draw/space.ts'
 import { BIG } from '../blocks/picture.ts'
 import { inNature, LIQUIDS } from '../blocks/nature.ts'
@@ -81,7 +82,7 @@ export function early({ plan, w, h, origin }: Asked): Early {
     // a shape stands where its lowest part is. what hangs higher than he is tall has no foot there
     else if (b?.kind === 'model' && part[p] === THING && (b as unknown as { solid?: boolean }).solid !== false && (b as unknown as Lit).walk === undefined) {
       const q = at(p), z = d.over(q.x, q.y) ?? d.floor(q.x, q.y), up = z === null || z === undefined ? 0 : q.h - z
-      if (up > 0.15 && up < 2.5) { const j = i + Math.round(up * STEP) * w; if (j < feet.length) feet[j] = 1 }
+      if (up > 0.15 && up < 2.5 && !inGate(b as unknown as Block, q.x, q.y)) { const j = i + Math.round(up * STEP) * w; if (j < feet.length) feet[j] = 1 }
     }
     if (!b || (b as unknown as Lit).walk === false || (!over && (!GROUND.includes(b.kind) || d.ground.who[p] !== d.sheet.who[p]))) continue
     let s = over || d.ground.part[p] === TOP ? d.spotAt(px, py) : null

@@ -124,6 +124,7 @@ button.p-name::after { content: ""; flex: none; width: 9px; height: 6px; margin-
 .p-part { padding: 8px 12px; border-bottom: 1px solid var(--hair); display: grid; gap: 6px; }
 .p-part > h4 { margin: 0; font: inherit; color: #d6c9aa; }
 .p-three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.p-four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .p-two { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
 
 /* one line of a list */
@@ -271,6 +272,8 @@ body:has(.p-bar, .around) .panel.menu .wrong { padding: 6px 12px; font-size: 16p
 .p-keeps:disabled { opacity: 0.4; cursor: default; }
 .natures > * { height: auto !important; flex-direction: column; padding: 4px 2px !important; }
 .natures img { width: 100%; height: 40px; object-fit: contain; }
+/* whole islands need a little more room than one rock */
+.p-four img { max-width: none; height: 44px; max-height: none; }
 /* the one question before anybody draws */
 /* an island that somebody only looks at */
 .p-looks { display: grid; gap: 10px; width: min(860px, 88vw); }

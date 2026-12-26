@@ -1,3 +1,4 @@
+import { mirrored } from './art.ts'
 import { lowOf, standing } from './things/solids.ts'
 import type { Pt } from './draw/lines.ts'
 import { round, shifted } from './moved.ts'
@@ -69,6 +70,8 @@ export function numbersOf(plan: Plan, which: number[], zs: number[], floors: num
   const all = which.map((i) => plan.blocks[i]), r = roomsOf(all.map((b, k) => roomOf(b, zs[k]))), [b] = all, p = all.length === 1 ? only(b) : null, t = (v?: number | null) => (v === undefined || v === null ? null : fine(v / THOR))
   const [x, y] = all.length === 1 ? middleOf(b) : [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2], tips = (group ? plan.groups?.[group] ?? {} : spun_) as Spun, base = { x: fine(x / THOR), y: fine(y / THOR), tilt: all.length > 1 ? tips.tilt ?? 0 : null, roll: all.length > 1 ? tips.roll ?? 0 : null, top: null }
   const lies = all.every((q) => (isLaid(q) && q.kind !== 'pier') || isLink(q)), up = lies ? null : fine((all.every(isFloor) ? Math.max(...zs) : Math.min(...all.flatMap((q, k) => (isFloor(q) || (isLaid(q) && q.kind !== 'pier') || isLink(q) ? [] : [zs[k]])))) / THOR)
+  // a painted picture looks at us and stands straight
+  if (p?.painted) return { ...base, up, wide: t(p.size![0]), deep: t(p.size![1]), high: t(p.size![2]), turn: null }
   if (p) return { ...base, up, wide: t(p.size![0]), deep: t(p.size![1]), high: t(p.size![2]), turn: round(p.turn ?? 0), tilt: round(p.tilt ?? 0), roll: round(p.roll ?? 0), top: ['tube', 'cone', 'box'].includes(p.shape!) ? Math.round((p.top ?? (p.shape === 'cone' ? 0 : 1)) * 100) : null }
   if (all.length > 1 || (b.kind === 'model' && b.parts)) return { ...base, up, wide: t(r.x1 - r.x0), deep: t(r.y1 - r.y0), high: t(r.z1 - r.z0), turn: all.length > 1 ? tips.turn ?? 0 : b.parts!.every((q) => q.shape) ? round(b.parts![0].turn ?? 0) : null }
   if (isFloor(b) || ((b.kind === 'patch' || b.kind === 'pool') && !b.along)) return { ...base, up, wide: t(r.x1 - r.x0), deep: t(r.y1 - r.y0), high: isFloor(b) ? t((b.h ?? 0) - floors[0]) : null, turn: null, top: isFloor(b) && b.side ? Math.round((1 - (b.tip ?? (b.side === 'peak' ? 1 : 0))) * 100) : null }
@@ -95,7 +98,7 @@ function tipped(all: Block[], zs: number[], way: 'tilt' | 'roll', degrees: numbe
   const go = (p: Spot3): Spot3 => { const q = p.map((v, i) => v - c[i]); return m.map((row, i) => c[i] + row[0] * q[0] + row[1] * q[1] + row[2] * q[2]) as Spot3 }
   const out = all.map((b, n) => {
     if (!b.at) return { b, z: zs[n] }
-    if (!b.parts?.every((p) => p.shape && p.size)) { const [x, y, z] = go([b.at[0], b.at[1], zs[n]]); return { b: { ...b, at: [fine(x), fine(y)] as Pt }, z } }
+    if (!b.parts?.every((p) => p.shape && p.size && !p.painted)) { const [x, y, z] = go([b.at[0], b.at[1], zs[n]]); return { b: { ...b, at: [fine(x), fine(y)] as Pt }, z } }
     const made = b.parts.map((p) => {
       const h = heart(p), a = p.at ?? [0, 0, 0], q = go([b.at![0] + a[0] + h[0], b.at![1] + a[1] + h[1], zs[n] + a[2] + h[2]]), w = times(m, times(times(about_.z(rad(p.turn)), about_.y(rad(p.tilt))), about_.x(rad(p.roll))))
       const deg = (v: number) => Math.round((v * 1800) / Math.PI) / 10 || undefined, now: Part = { ...p, tilt: deg(Math.asin(Math.max(-1, Math.min(1, -w[2][0])))), roll: deg(Math.atan2(w[2][1], w[2][2])), turn: deg(Math.atan2(w[1][0], w[0][0])) }, g = heart(now)
@@ -115,7 +118,7 @@ export const lean = (all: Block[], zs: number[], way: 'tilt' | 'roll', degrees: 
 /** the same thing wider, deeper or higher, but not all of that. what isn't made of shapes grows as a whole */
 function stretched(b: Block, [kx, ky, kz]: Spot3, about: Pt, floor: number): Block {
   const at = b.at && ([fine(about[0] + (b.at[0] - about[0]) * kx), fine(about[1] + (b.at[1] - about[1]) * ky)] as Pt)
-  if (!b.parts?.every((p) => p.shape && p.size)) return { ...grown(b, Math.cbrt(kx * ky * kz), about, floor), ...(at ? { at } : {}) }
+  if (!b.parts?.every((p) => p.shape && p.size && !p.painted)) return { ...grown(b, Math.cbrt(kx * ky * kz), about, floor), ...(at ? { at } : {}) }
   return { ...b, at, parts: b.parts.map((p) => { const c = Math.cos(rad(p.turn)), s = Math.sin(rad(p.turn)), [w, d, h] = p.size!, [x, y, z] = p.at ?? [0, 0, 0]; return { ...p, at: [fine(x * kx), fine(y * ky), fine(z * kz)] as Spot3, size: [fine(w * Math.hypot(kx * c, ky * s)), fine(d * Math.hypot(kx * s, ky * c)), fine(h * kz)] as Spot3 } }) }
 }
 
@@ -166,7 +169,7 @@ export function withNumber(plan: Plan, which: number[], along: Set<number>, zs: 
       return { ...b, at, parts: [next], ...(lifts ? { z: undefined, on: fine(zs[n] - floors[n] + a[2] - z[2]) || undefined } : {}) }
     })
     if (key === 'top') return each((b) => ({ ...b, parts: [{ ...p, top: Math.max(0, v / 100) }] }))
-    const of = ['wide', 'deep', 'high'].indexOf(key), all_ = v / Math.max(0.01, old), size = (lock ? p.size!.map((q) => Math.max(0.1, fine(q * all_))) : [...p.size!]) as Spot3
+    const of = ['wide', 'deep', 'high'].indexOf(key), all_ = v / Math.max(0.01, old), size = (lock || (p.painted && key !== 'deep') ? p.size!.map((q) => Math.max(0.1, fine(q * all_))) : [...p.size!]) as Spot3
     size[of] = Math.max(0.1, v * THOR)
     return each((b) => ({ ...b, parts: [{ ...p, size }] }))
   }
@@ -188,6 +191,8 @@ export function withNumber(plan: Plan, which: number[], along: Set<number>, zs: 
   return each((b) => (size && !isLink(b) ? { ...b, size: (key === 'wide' ? [Math.max(0.5, v * THOR), size[1]] : [size[0], Math.max(0.5, v * THOR)]) as Pt } : { ...b, wide: Math.max(0.2, fine(v * THOR)) }))
 }
 
+/** the picture of a painted thing the other way round, with its outline */
+export const mirroredPart = (p: Part): Part => ({ ...p, art: Object.fromEntries(Object.entries(p.art ?? {}).map(([k, a]) => [k, mirrored(a)])), ...(p.line ? { line: p.line.map(([u, k]): Pt => [fine(1 - u), k]).reverse() } : {}) })
 const swap = ([x, y, ...more]: number[]) => [y, x, ...more], other: Record<string, string> = { x: 'y', y: 'x', left: 'back', back: 'left' }
 function flippedPart(p: Part): Part {
   const out: Part = { ...p }
@@ -195,8 +200,8 @@ function flippedPart(p: Part): Part {
   for (const k of ['at', 'bulb', 'smoke'] as const) if (p[k]) out[k] = swap(p[k]!) as Spot3
   for (const k of ['beam', 'panel'] as const) if (p[k]) out[k] = p[k]!.map((q) => swap(q) as Spot3)
   if (p.box) out.box = [p.box[1], p.box[0], p.box[2], p.box[4], p.box[3], p.box[5]]
-  if (p.shape) out.turn = ((90 - (p.turn ?? 0)) % 360) || undefined
-  return out
+  if (p.shape && !p.painted) out.turn = ((90 - (p.turn ?? 0)) % 360) || undefined
+  return p.painted ? mirroredPart(out) : out
 }
 /** the other way round along one side of the ground: x runs to the lower right and y to the lower left */
 export function flippedAlong(b: Block, way: 'x' | 'y', [cx, cy]: Pt): Block {
@@ -207,8 +212,8 @@ export function flippedAlong(b: Block, way: 'x' | 'y', [cx, cy]: Pt): Block {
     for (const k of ['at', 'bulb', 'smoke'] as const) if (p[k]) q[k] = side(p[k]!) as Spot3
     for (const k of ['beam', 'panel'] as const) if (p[k]) q[k] = p[k]!.map((v) => side(v) as Spot3)
     if (p.box) q.box = way === 'x' ? [-p.box[3], p.box[1], p.box[2], -p.box[0], p.box[4], p.box[5]] : [p.box[0], -p.box[4], p.box[2], p.box[3], -p.box[1], p.box[5]]
-    if (p.shape) q.turn = ((turn % 360) + 360) % 360 || undefined, q.roll = p.roll ? -p.roll : undefined
-    return q
+    if (p.shape && !p.painted) q.turn = ((turn % 360) + 360) % 360 || undefined, q.roll = p.roll ? -p.roll : undefined
+    return p.painted ? mirroredPart(q) : q
   }
   if (b.at) out.at = go(b.at)
   if (b.parts) out.parts = b.parts.map(part)

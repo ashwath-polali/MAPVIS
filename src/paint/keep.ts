@@ -1,6 +1,7 @@
-import { wordsOn } from './back.ts'
+import { takenOut, wordsOn } from './back.ts'
 import { OTHER, WAYS, type Kind } from './orders.ts'
-import { cleaned, flipped, framed, hard, piece, tight, whole, Bad } from './cut.ts'
+import { alone, cleaned, flipped, framed, hard, piece, tight, whole, Bad } from './cut.ts'
+import type { Said } from './extra.ts'
 import { cutOut, dried, fileOf, imageOf, pixOf, smaller, type Pix } from './pics.ts'
 import { strip, stripIn } from './moves.ts'
 import { darker, skinOf } from './skin.ts'
@@ -51,17 +52,17 @@ export async function keepMove(job: Job, without: number[], files: string[]): Pr
 }
 
 /** the files a painting turns into when somebody keeps it, with the names the island factory gives them */
-export async function keep(kind: Kind, job: Job, pick: (part: string) => number): Promise<Record<string, string | Blob | null>> {
+export async function keep(kind: Kind, job: Job, pick: (part: string) => number, said: Said[string] = []): Promise<Record<string, string | Blob | null>> {
   const pics = job.pictures, one = pics[pick('')] ?? pics[0], out: Record<string, string | Blob | null> = {}, get = (url: string) => pixOf(url)
   if (!one) throw new Bad('Nothing came back.')
   if (kind === 'island') {
-    // exactly what came back, only with his words on it and without shallow water, and what it was painted from. somebody can go on building, and the floor still has to be the one on the painting
-    const came = await get(one.url), p = await wordsOn(came, job), dry = dried(p)
+    // exactly what came back, only with his words on it, without shallow water and without what nobody drew and somebody took out, and what it was painted from. somebody can go on building, and the floor still has to be the one on the painting
+    const came = await get(one.url), p = await takenOut(await wordsOn(came, job), job, said), dry = dried(p)
     out['drafts/island.png'] = dry || p !== came ? await fileOf(dry ?? p) : await fetch(one.url).then((r) => r.blob())
     out['drafts/island-small.png'] = await fileOf(smaller(tight(cutOut(p)), 120))
     for (const n of ['guide.png', 'guide.json', 'plan.json']) if (job.from[n]) out[`drafts/${n}`] = await fetch(job.from[n].url).then((r) => r.blob())
   } else if (kind === 'game') out['art/stage.png'] = await fileOf(whole(await get(one.url)))
-  else if (kind === 'things') await Promise.all([...new Set(pics.map((p) => p.part))].map(async (part) => { const all = pics.filter((p) => p.part === part); out[`art/${part}.png`] = await fileOf(tight(cleaned(await get((all[pick(part)] ?? all[0]).url)))) }))
+  else if (kind === 'things') await Promise.all([...new Set(pics.map((p) => p.part))].map(async (part) => { const all = pics.filter((p) => p.part === part); const one_ = all[pick(part)] ?? all[0]; out[`art/${part}.png`] = await fileOf(imageOf(alone(await get(one_.url), !!one_.whole))) }))
   else if (kind === 'host') {
     // whoever breathes, waits and turns gets painted from these, so they all have the skin somebody chose
     const came = await Promise.all(pics.map((p) => get(p.url))), step = pick('skin'), skin = step > 0 ? skinOf(came[pics.findIndex((p) => p.part === 'south')] ?? came[0]) : null, all = framed(skin ? came.map((p) => imageOf(darker(p, skin, step))) : came)

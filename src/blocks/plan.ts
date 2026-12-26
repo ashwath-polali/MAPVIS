@@ -24,6 +24,8 @@ export interface Solid {
   lies?: boolean
   /** cut out of a board, and not blown up */
   flat?: boolean
+  /** a painted picture that always looks at us and keeps its own light, see things/card.ts */
+  painted?: boolean | string
   /** what somebody drew on its sides */
   art?: Record<string, Art>
 }
@@ -74,6 +76,8 @@ export interface Block {
   rough?: number | boolean
   wide?: number
   walk?: boolean
+  /** he walks through the middle of it, like a gate. only a painted picture has that */
+  through?: boolean
   top?: Color
   rock?: Color
   wall?: Color

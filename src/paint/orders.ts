@@ -6,31 +6,36 @@ import { wholes } from '../blocks/whole.ts'
 // scripts/island-factory/alive/ask.py), letter by letter, so a painting from here fits the ones the game has. tests/paint holds them next to each other.
 // nothing in here knows a browser or a server
 import { moveOrder, type Move } from './moves.ts'
+import { bigOnes, little, papers, saidOf, SCENES, sizesIn, TRIES, type Sizes } from './big.ts'
 import { front, plain as bareName } from './first.ts'
 import { shrinks } from './shrink.ts'
 import { heard, lies, PEOPLE, type Thing, type Words } from './words.ts'
 
-export const KINDS = ['island', 'game', 'things', 'moves', 'host', 'breathing', 'busy', 'face', 'cover', 'trophy'] as const
+export const KINDS = ['island', 'giant', 'game', 'things', 'moves', 'host', 'breathing', 'busy', 'face', 'cover', 'trophy'] as const
 export type Kind = (typeof KINDS)[number]
 export const WAYS = ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'] as const
 /** the side that looks the same the other way round. somebody seen from the front or from behind has none */
 export const OTHER: Partial<Record<string, (typeof WAYS)[number]>> = { 'south-east': 'south-west', east: 'west', 'north-east': 'north-west', 'south-west': 'south-east', west: 'east', 'north-west': 'north-east' }
 /** what one request of a kind costs */
-export const PRICE: Record<Kind, number> = { island: 25, game: 25, things: 15, moves: 1, host: 10, breathing: 1, busy: 1, face: 1, cover: 1, trophy: 10 }
+export const PRICE: Record<Kind, number> = { island: 25, giant: 1, game: 25, things: 15, moves: 1, host: 10, breathing: 1, busy: 1, face: 1, cover: 1, trophy: 10 }
 /** what a whole round of it costs, and that's what somebody pays */
-export const ROUND: Record<Kind, number> = { island: 25, game: 25, things: 15, moves: 1, host: 10, breathing: 8, busy: 1, face: 2, cover: 2, trophy: 10 }
+export const ROUND: Record<Kind, number> = { island: 25, giant: 1, game: 25, things: 15, moves: 1, host: 10, breathing: 8, busy: 1, face: 2, cover: 2, trophy: 10 }
 /** somebody has to be as tall as everybody else in the game, so a team comes 64 pixels tall and 16 on a sheet. everything smaller comes at 42, and 64 on a sheet */
 const tall = (things: Thing[]) => things.some((t) => PEOPLE.test(t.look))
-/** what a whole round costs with these words. a sheet with people on it is a smaller one */
-export const costs = (kind: Kind, things: Thing[]): number => (kind === 'things' && tall(things) ? 10 : ROUND[kind])
+/** what a whole round costs with these words. a sheet with people on it is a smaller one, and what's too big for it costs 2 */
+export function costs(kind: Kind, things: Thing[], sizes: Sizes = {}): number {
+  if (kind !== 'things') return ROUND[kind]
+  const rest = little(things, sizes)
+  return (things.length - rest.length) * TRIES + (rest.length || !things.length ? (tall(rest) ? 10 : ROUND.things) : 0)
+}
 /** the files of the map a kind is painted from, next to paint.txt */
 export const FROM: Record<Kind, string[]> = {
-  island: ['guide.png'], game: ['drafts/stage-guide.png'], things: [], moves: [], host: [], breathing: WAYS.map((w) => `drafts/host/${w}.png`), busy: ['drafts/host/south.png'], face: [], cover: [], trophy: [],
+  island: ['guide.png'], giant: [], game: ['drafts/stage-guide.png'], things: [], moves: [], host: [], breathing: WAYS.map((w) => `drafts/host/${w}.png`), busy: ['drafts/host/south.png'], face: [], cover: [], trophy: [],
 }
 
 /** the pictures of the game that show the painter how everything has to look. they don't lie in this repo, because everybody can read it */
 export const OURS: Record<Kind | 'style', string[]> = {
-  island: ['island', 'evening', 'sea'], game: ['place', 'evening'], things: [], moves: [], host: [], breathing: [], busy: [], cover: [],
+  island: ['island', 'evening', 'sea'], giant: [], game: ['place', 'evening'], things: [], moves: [], host: [], breathing: [], busy: [], cover: [],
   face: ['spanish-teacher', 'track-coach', 'boy-sweater', 'track-captain', 'orchestra-director', 'geography-teacher'].map((f) => `face-${f}`),
   trophy: ['apple', 'stamp', 'torch', 'crest'].map((k) => `keepsake-${k}`), style: WAYS.map((w) => `person-${w}`),
 }
@@ -43,6 +48,8 @@ export type Ask = {
   plan?: { blocks: Piece[]; edges?: string; nature?: string; time?: 'evening' | 'night' }
   /** what should be different this time */
   wish?: string
+  /** the giant thing, the way somebody typed it */
+  giant?: string
   /** the things that get painted, when it isn't all of them */
   only?: string[]
   /** 2 when it's painted for the second time, so the quick painter doesn't give back the same one */
@@ -59,7 +66,7 @@ export type Ask = {
   /** a picture on a bigger empty one, as a png */
   onto(png: Bytes, side: number, x: number, y: number): Bytes
 }
-export type Order = { part: string; route: string; body: Record<string, unknown>; price: number }
+export type Order = { part: string; route: string; body: Record<string, unknown>; price: number; /** it's a picture from edge to edge, and how big it gets when it was painted at half its size */ whole?: true; to?: [number, number] }
 
 /** it can't be asked for like that, and the sentence says why */
 export class Cant extends Error {}
@@ -105,7 +112,7 @@ function fits(text: string, most: number): string {
 
 /** the things that move in the game stay out of the painting of the place, except when the place is described with one of them in it */
 function left(w: Words, lies = ''): string[] {
-  const names = w.things.map((t) => t.name.replace(/_\d+$/, '').replaceAll('_', ' ')), text = w.text.GAME.toLowerCase()
+  const names = [...w.things, ...(w.others ?? [])].map((t) => t.name.replace(/_\d+$/, '').replaceAll('_', ' ')), text = w.text.GAME.toLowerCase()
   return [...new Set(names)].filter((n) => n !== lies && !names.some((m) => m !== n && n.startsWith(`${m} `)) && !text.includes(n)).slice(0, 14)
 }
 /** what lies on the floor in the game: its squares, and a picture side by side. the painter counts them wrong when nobody says it */
@@ -156,6 +163,17 @@ const DARK: Record<'evening' | 'night', string> = {
   evening: 'The sun is down and the last light is violet and deep blue. Every lamp, lantern, window and fire is on, and each of them throws a warm spot two steps wide on the ground and the walls around it. Everything else lies in navy, plum and teal, and every shape stays easy to see.',
   night: 'All the light comes from the lamps, the windows, the fires and whatever glows, and each of them throws a warm spot two steps wide on the ground and the walls around it. The rest lies in deep navy and plum, and every shape stays easy to see. There is no moon.',
 }
+// one giant thing out of somebody's words, see big.ts for the ones of a game
+
+/** what gets asked for besides the words. every try costs one generation */
+const GIANT = { image_size: { width: 256, height: 256 }, view: 'low top-down', detail: 'highly detailed', no_background: true }
+const GIANT_SUN = 'Low warm golden hour sun from the upper right, cool teal and navy shade on the lower left.'
+/** what somebody typed, without what the sentence says anyway */
+const giantOf = (typed: string) => short(typed).replace(/^(?:an?|the)\s+/i, '').replace(/^giant\s+/i, '').replace(/,?\s+as (?:big|large|tall|high) as (?:an?|the) house$/i, '')
+/** the words for it. these are tried on the real painter, so whoever changes them tries them there again */
+export const giantSaid = (typed: string, time?: 'evening' | 'night'): string =>
+  `One single giant ${giantOf(typed)}, as big as a house. It stands alone and upright, and all of it is in the picture with a little space around it. Seen from the front and a little from above, three quarter view. ${time ? DARK[time] : GIANT_SUN} Painterly dark fantasy pixel art, hard pixels, dark outlines, rich shading, a lot of small worn detail. Nothing around it, no ground, no people, no words.`
+
 const CARE = 'Every surface is painted with care, the way a very good painter finishes a rough sketch.'
 const SLABS = 'The floors he walks on stay calm: big slabs in one flat color each, two or three close light colors, thin unbroken joints, no cracks, dots, weeds or loose stones, with a dark line under the curb.'
 /** what an island has at its edges by itself. somebody who turned that off doesn't get the words either */
@@ -242,8 +260,15 @@ function island(a: Ask): Order['body'] {
   }
 }
 
+/** how big everything is in the game this map has */
+export const sizesOf = (file: Ask['file']): Sizes => sizesIn(SCENES.map((n) => { const b = file(n); return b && new TextDecoder().decode(b) }))
 /** the things that go on a sheet. the second time it's only the ones somebody wasn't happy with, and the others stay the way they are */
 export const some = (things: Thing[], only?: string[]) => (only?.length ? things.filter((t) => only.includes(t.name)) : things)
+/** what the rest of a round costs, when some of it never came back */
+export function restOf(job: { only?: string[]; pictures: { part: string }[] }, things: Thing[], sizes: Sizes): number {
+  const want = some(things, job.only), many = (n: string) => job.pictures.filter((p) => p.part === n).length, rest = little(want, sizes)
+  return (rest.some((t) => !many(t.name)) ? costs('things', rest) : 0) + bigOnes(want, sizes).reduce((n, b) => n + Math.max(0, TRIES - many(b.name)), 0)
+}
 /** every place on the sheet gets used, so most things come in a few versions. these are their names in the order they come back */
 export function sheet(things: Thing[]): string[] {
   const at = (name: string) => things.findIndex((t) => t.name === name)
@@ -257,6 +282,10 @@ export function orders(kind: Kind, a: Ask): Order[] {
   const need = (name: string, say: string) => { const b = a.file(name); if (!b) throw new Cant(say); return b }
   switch (kind) {
     case 'island': return [one('generate-image-v2', island(a))]
+    case 'giant': {
+      if (!giantOf(a.giant ?? '')) throw new Cant('Nobody said yet what it is.')
+      return [one('create-image-pixen', { description: fits(giantSaid(a.giant!, a.plan?.time), 2000), ...GIANT, seed: 21 + later }, 'giant/1')]
+    }
     case 'game': {
       const guide = need('drafts/stage-guide.png', 'There is no drawing of this place yet.'), sky = light(text.GAME), lies = floorIn(a.file('tool/stage.json'))
       const words = (no: string[]) => `${text.GAME}${wish}${lies.says}\n\n${sky.is} The floor and everything somebody walks past are calm, so small characters in front of them are easy to see. Painterly pixel art with hard pixels, dark outlines, a limited ${sky.colors} palette, rich shading and a lot of small detail. No people, ${beasts(text.GAME)}, ${no.map((n) => `no ${n}, `).join('')}no words, no letters, no numbers.`
@@ -272,17 +301,21 @@ export function orders(kind: Kind, a: Ask): Order[] {
       })]
     }
     case 'things': {
-      const those = some(things, a.only), say = (side: RegExp) => those.filter((t) => side.test(t.look)).length * 2
-      if (!those.length) throw new Cant('There is nothing to paint yet.')
+      const want = some(things, a.only), sizes = sizesOf(a.file), those = little(want, sizes), big = bigOnes(want, sizes), say = (side: RegExp) => those.filter((t) => side.test(t.look)).length * 2
+      if (!want.length) throw new Cant('There is nothing to paint yet.')
       // a place is mostly seen a little from above, and then its things are too. but on a beginner's sheet every line said "from the side", the two fought about it and his board came back slanted
       const above = /\bfrom above\b/i.test(text.GAME) ? say(/\bfrom (?:the|its|their|his|her|one|a) side\b/i) <= those.length : say(/\bfrom (?:high |right |straight )?above\b/i) > those.length
       // a team on a field is people, and then the painter can't be told to leave them out
       const from = above ? 'from the front and a little from above' : 'straight from the side', team = tall(those), flat = those.some((t) => ['flat', 'points'].includes(lies(t) ?? ''))
-      return [one('create-1-direction-object', {
+      const own = big.flatMap((b) => papers(b).map(({ w, h, to }, n): Order => ({ ...one('create-image-pixen', {
+        description: fits(saidOf(b, `${heard(b.name, b.look)}${['flat', 'points'].includes(lies(b) ?? '') ? ', lying flat and level' : ''}`, from, light(text.GAME).is, wish, PEOPLE.test(b.look)), 2000),
+        image_size: { width: w, height: h }, detail: 'highly detailed', no_background: !b.whole, seed: 5 + n + later,
+      }, `${b.name}/${n + 1}`, 1), ...(b.whole && { whole: true as const }), ...(to && { to }) })))
+      return [...(those.length ? [one('create-1-direction-object', {
         description: `Things for a game at sunset, each one alone and whole, seen ${from}, filling its space.${flat ? ' Long things that lie there are level from the left edge to the right edge and never slanted, even when that leaves half of their space empty.' : ''}${wish} The low golden sun is at the upper right: everything facing right has a bright peach and cream edge, the left side falls into teal and navy shade. Clean pixel art with crisp dark outlines, rich warm colors, careful shading and a lot of small detail. No ground, no shadow around it, no background, no words, no letters, no numbers${team ? '' : ', no people'}.`,
         size: team ? 64 : 42, view: from === 'straight from the side' ? 'sidescroller' : 'top-down',
         item_descriptions: sheet(those).map((n) => those.find((t) => t.name === n)!).map((t) => `${heard(t.name, t.look)}${lies(t) === 'points' ? ', lying flat and level' : ''}`),
-      }, '1', costs(kind, those))]
+      }, '1', costs(kind, those))] : []), ...own]
     }
     case 'moves': {
       if (!a.move || !a.still) throw new Cant('Nobody wrote down yet what it does.')

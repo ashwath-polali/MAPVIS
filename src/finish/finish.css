@@ -175,6 +175,7 @@
 .p-frame.on-sea > .point { position: absolute; width: 12px; height: 12px; margin: calc(var(--bar) * -1 - 6px) 0 0 -6px; border-radius: 50%; background: #f7a58c; border: 2px solid #0b1a22; }
 .on-sea .mark { width: 10px; height: 10px; border-radius: 50%; background: #8fdcc6; border: 1px solid #0b1a22; }
 .on-sea .mark.folk { background: #f0bd5c; }
+.on-sea .mark.area { border-radius: 0; background: #8fdcc64d; border-color: #8fdcc6; }
 .on-sea .mark.way { width: 18px; height: 0; border: 0; border-top: 2px dashed #f7ead0; border-radius: 0; background: none; }
 /* who stands on a spot, inside of the panel */
 .on-sea .p-panel .ask-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }
@@ -186,6 +187,8 @@
 .on-sea .p-panel .casts button { border: 1px solid transparent; }
 .on-sea .p-panel .casts button.on { border-color: #8fdcc6; background: var(--picked); }
 .on-sea .p-panel .casts[data-of=names] button { min-height: 28px; font: 16px/20px Deckhand, monospace; }
+.on-sea .p-panel .ask-row.one { grid-template-columns: 1fr; }
+.on-sea .p-panel .ask-row.three { grid-template-columns: repeat(3, 1fr); }
 .on-sea .p-panel .cast-row { align-items: start; gap: 8px; }
 .on-sea .p-panel .cast-row > .ask-row { flex: 1; grid-template-columns: 1fr; }
 .on-sea .p-panel .casted { min-width: 52px; min-height: 52px; border: 1px solid var(--hair); background: var(--deep); }

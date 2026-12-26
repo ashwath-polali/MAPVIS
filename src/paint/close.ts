@@ -1,11 +1,14 @@
 // the close look before somebody keeps a painting. what's wrong with one is always small, and on our islands nobody saw it until hours later
+import type { Extra } from './extra.ts'
 import { isMany, right, short, spoken, type Seen } from './first.ts'
 import type { Drawn } from './pics.ts'
 import type { Box } from './piece.ts'
 import { H, hit, START, W, type Shape, type Stage } from './stage.ts'
 
 /** one thing to look at: what it's called, the question about it and where it is */
-export interface Stop { name: string; ask: string; box: Box }
+export interface Stop { name: string; ask: string; box: Box; /** nobody drew it. lit is what of it stands in the light, and gone is when somebody took it out */ extra?: Extra; lit?: Uint8Array; gone?: boolean }
+/** something nobody drew, and what was said about it */
+export const undrawn = (e: Extra, out?: boolean): Stop => ({ name: `extra ${e.box}`, ask: out ? "It's gone." : "You didn't draw this.", box: e.box, extra: e, ...(out ? { gone: true } : { lit: e.mask }) })
 
 /** the ground, and what hardly ever comes out wrong */
 const GROUND = ['patch', 'plaza', 'path', 'pool', 'land', 'hill', 'ledge', 'quay', 'stream', 'dock', 'stairs', 'lights', 'line']

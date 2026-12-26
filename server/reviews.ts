@@ -35,13 +35,15 @@ export interface Review {
   notes: Note[]
   /** nothing changed since he asked */
   still: boolean
+  /** the one giant thing out of somebody's words it's about. then nobody looks at the whole island yet */
+  thing?: string
   /** how far whoever has the idea is with his lighthouse, and null when he hasn't one yet. only for the ones who answer, and only where the ocean says that everybody builds it first */
   lighthouse?: Lighthouse | null
 }
 
 /** is it still what he asked with. the painter only gets the blocks and the words, so a yes for painting is a yes to exactly those, and one for an idea only to the idea */
-export const STILL = `(case when r.what = 'idea' then v.files->'idea.json' is not distinct from m.files->'idea.json' when r.what = 'paint' then v.files->'plan.json' is not distinct from m.files->'plan.json' and v.files->'paint.txt' is not distinct from m.files->'paint.txt' else v.files = m.files and v.spots = m.spots end)`
-const REVIEW = `r.id, r.by_id, r.what, r.map_id, r.version_id, r.says, r.at, r.answer, r.words, r.answered_at, r.tries, u.nick by, a.nick answered_by, v.rev, m.slug, m.title, m.spot, m.group_id, g.name group_name, ${STILL} still,
+export const STILL = `(case when r.thing is not null then true when r.what = 'idea' then v.files->'idea.json' is not distinct from m.files->'idea.json' when r.what = 'paint' then v.files->'plan.json' is not distinct from m.files->'plan.json' and v.files->'paint.txt' is not distinct from m.files->'paint.txt' and v.files->'drafts/people.txt' is not distinct from m.files->'drafts/people.txt' else v.files = m.files and v.spots = m.spots end)`
+const REVIEW = `r.id, r.by_id, r.what, r.thing, r.map_id, r.version_id, r.says, r.at, r.answer, r.words, r.answered_at, r.tries, u.nick by, a.nick answered_by, v.rev, m.slug, m.title, m.spot, m.group_id, g.name group_name, ${STILL} still,
   case when r.what = 'idea' and u.id is not null and g.places->>'first' = 'lighthouse' then coalesce(u.lighthouse, '{}') end lighthouse,
   coalesce((select json_agg(json_build_object('id', n.id, 'x', n.x, 'y', n.y, 'on', n.place, 'says', n.says, 'by', w.nick, 'at', n.at, 'done', n.done) order by n.at) from notes n left join users w on w.id = n.by_id where n.review_id = r.id), '[]') notes`
 const REVIEW_FROM = 'reviews r join versions v on v.id = r.version_id join maps m on m.id = r.map_id join groups g on g.id = m.group_id left join users u on u.id = r.by_id left join users a on a.id = r.answered_by'
@@ -49,7 +51,7 @@ const REVIEW_FROM = 'reviews r join versions v on v.id = r.version_id join maps 
 const shown = (r: Row, answers = false): Review => ({
   id: r.id, what: r.what, map: { id: r.map_id, slug: r.slug, title: r.title, spot: r.spot }, group: { id: r.group_id, name: r.group_name }, rev: r.rev, says: r.says, by: r.by, at: new Date(r.at).toISOString(),
   answer: r.answer, words: r.words, answeredBy: r.answered_by, answeredAt: r.answered_at && new Date(r.answered_at).toISOString(), tries: r.tries,
-  notes: r.notes.map((n: Note) => ({ ...n, at: new Date(n.at).toISOString() })), still: !!r.still,
+  notes: r.notes.map((n: Note) => ({ ...n, at: new Date(n.at).toISOString() })), still: !!r.still, ...(r.thing && { thing: r.thing }),
   ...(answers && r.lighthouse && { lighthouse: lighthouse(r.lighthouse) }),
 })
 
@@ -70,17 +72,23 @@ async function open(t: Ask, me: string, which: string, lock = false) {
 export async function ask(site: Site, me: Me, which: string, b: Row): Promise<Review> {
   const what = b.what
   if (what !== 'idea' && what !== 'paint' && what !== 'game') throw broken("what has to be 'idea', 'paint' or 'game'.")
-  const says = line(b.says, 1000, 'What you wrote')
+  const says = line(b.says, 1000, 'What you wrote'), thing = b.thing === undefined || what !== 'paint' ? null : line(b.thing, 300, 'What it is')
+  if (thing === '') throw new No(422, 'words', 'Say what it is first.')
   const got = await site.db.tx(async (t) => {
     const m = await find(t, me.id, which, { lock: true })
     if (!m.group_id) throw new No(422, 'alone', "This is your own island, so you don't need a yes from anybody.")
     needMap(seat(m, me.id), 'ask')
-    const wrong = await notReady(site, m, what)
+    // one giant thing gets painted before there's an island to look at
+    const wrong = thing ? [] : await notReady(site, m, what)
     if (wrong.length) throw new No(422, 'not ready', wrong[0], { problems: wrong })
     // nobody has to look at something that can't be painted, and what gets painted later is there from now on
-    if (what === 'paint') await guided(site, t, m)
+    if (what === 'paint' && !thing) await guided(site, t, m)
+    // a yes for the whole island is good for the giant thing too, so nobody has to answer both
+    if (what === 'paint' && !thing) await t.run("delete from reviews where map_id = $1 and what = 'paint' and answer is null and thing is not null", [m.id])
     const version = await keep(t, m, 'asked')
-    const r = await t.one('insert into reviews (map_id, what, version_id, says, by_id) values ($1, $2, $3, $4, $5) on conflict (map_id, what) where answer is null do nothing returning id', [m.id, what, version, says, me.id])
+    // whoever may answer himself says yes with the same click. that also works while the whole island still waits for somebody
+    const own = !!thing && mayMap({ ...seat(m, me.id), asked: true }).includes('answer')
+    const r = await t.one(`insert into reviews (map_id, what, version_id, says, by_id, thing${own ? ', answer, answered_by, answered_at' : ''}) values ($1, $2, $3, $4, $5, $6${own ? ", 'yes', $5, now()" : ''}) on conflict (map_id, what) where answer is null do nothing returning id`, [m.id, what, version, says, me.id, thing])
     if (!r) throw new No(409, 'asked', 'Somebody asked already, and there is no answer yet. Take that one back first if you changed something.')
     return r.id as string
   })

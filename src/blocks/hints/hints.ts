@@ -76,6 +76,6 @@ function where(d: Drawing, who: number): Place {
 
 /** the back of the island, three steps in from the edge */
 function behind(d: Drawing): Place {
-  const lands = d.plates.filter((q) => q.b.kind !== 'beach' && q.b.kind !== 'dock' && q.b.kind !== 'pier'), spots = lands.flatMap((q) => along(q.p, 1)).sort((a, b) => a[0] + a[1] - b[0] - b[1]), [x, y] = spots[0] ?? [0, 0], at = [x + 2, y + 2] as const
+  const lands = d.plates.filter((q) => q.p.length > 2 && q.b.kind !== 'beach' && q.b.kind !== 'dock' && q.b.kind !== 'pier'), spots = lands.flatMap((q) => along(q.p, 1)).sort((a, b) => a[0] + a[1] - b[0] - b[1]), [x, y] = spots[0] ?? [0, 0], at = [x + 2, y + 2] as const
   return { x: atX(...at), y: atY(...at, lands.filter((q) => inside(q.p, ...at)).reduce((m, q) => Math.max(m, q.h), 0)) }
 }

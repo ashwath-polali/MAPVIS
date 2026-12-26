@@ -26,7 +26,7 @@ export const Tools = ({ now, pick, grabs, hand }: { now: Picked; pick: Change; /
 )
 
 /** what the tool that is picked can do */
-export function Ways({ now, pick, draw, children, flows }: { /** what runs in a river on this island */ flows?: string; now: Picked; pick: Change; draw?: () => void; children?: ReactNode }) {
+export function Ways({ words, asking, now, pick, draw, children, flows }: { /** opens the panel for a thing out of somebody's words */ words?: () => void; asking?: boolean; /** what runs in a river on this island */ flows?: string; now: Picked; pick: Change; draw?: () => void; children?: ReactNode }) {
   const { tool, pen, cut } = now, line = tool === 'path' || tool === 'water', draws = tool !== 'move' && tool !== 'things' && tool !== 'shape' && tool !== 'brush'
   const pens: [Pen, string, string][] = [['free', 'Any line', line ? 'line' : 'free'], ['square', 'Square', 'square'], ['circle', 'Circle', 'circle']], land = tool === 'land' || tool === 'hill' ? tool : null
   const wide = (key: 'water' | 'path', all: readonly (readonly [string, string, number])[], more: (w: number) => Partial<Picked> = () => ({})) => all.map(([name, sign, w]) => <Pick key={name} pic={SIGNS[sign]} on={now.wide[key] === w && !(key === 'path' && (now.fill || now.pier))} go={() => pick({ wide: { ...now.wide, [key]: w }, ...more(w) })}>{name}</Pick>)
@@ -51,6 +51,7 @@ export function Ways({ now, pick, draw, children, flows }: { /** what runs in a 
       )}
       {tool === 'shape' && (
         <>
+          {words && <Pick pic={<img src="/icons/shape-words.png" alt="" draggable={false} />} tip="Type what it is, and the painter makes it" on={asking} go={words}>From words</Pick>}
           {draw && <Pick pic={<img src="/icons/shape-drawn.png" alt="" draggable={false} />} tip="Draw it on paper, then it stands here" on={now.shape === SHEET} go={draw}>Draw it</Pick>}
           {[...SOLIDS, DRAWN].map((s) => <Pick key={s} pic={<img src={`/icons/${s === DRAWN ? 'line' : `shape-${s}`}.png`} alt="" draggable={false} />} tip={s === DRAWN ? 'Draw a line. A closed one gets filled' : SOLID[s]} on={now.shape === s} go={() => pick({ shape: s })}>{SOLID[s] ?? s}</Pick>)}
           <Pick pic={SIGNS.cut} on={cut} keys="Alt + drag" tip="Drag it on a wall, a cliff or the ground, and there's a hole" go={() => pick({ cut: !cut, ...(!cut && (!now.shape || now.shape === SHEET || now.shape === DRAWN) ? { shape: 'box' } : {}) })}>Take away</Pick>

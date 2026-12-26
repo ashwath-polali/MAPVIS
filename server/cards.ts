@@ -21,8 +21,8 @@ export const CARD = `m.id, m.slug, m.title, m.user_id, m.group_id, m.made_by, m.
   ${SMALL} picture,
   case when g.owner_id = $1 then 'owner' else (select r.role from members r where r.group_id = m.group_id and r.user_id = $1 and r.role <> 'asked') end as role,
   coalesce((select json_agg(json_build_object('id', u.id, 'nick', u.nick) order by lower(u.nick)) from builders b join users u on u.id = b.user_id where b.map_id = m.id), '[]') people,
-  (select json_object_agg(x.what, x.answer) from (select distinct on (r.what) r.what, coalesce(r.answer, 'open') answer from reviews r where r.map_id = m.id order by r.what, r.at desc) x) asks,
-  (select json_build_object('id', r.id, 'what', r.what, 'yes', r.answer = 'yes', 'by', a.nick, 'drawing', exists(select 1 from notes n where n.review_id = r.id and n.place = 'blocks' and not n.done), 'since', coalesce(m.changed_by = $1 and m.changed_at > r.answered_at, false))
+  (select json_object_agg(x.what, x.answer) from (select distinct on (r.what) r.what, coalesce(r.answer, 'open') answer from reviews r where r.map_id = m.id and r.thing is null order by r.what, r.at desc) x) asks,
+  (select json_build_object('id', r.id, 'what', r.what, 'yes', r.answer = 'yes', 'by', a.nick, 'drawing', exists(select 1 from notes n where n.review_id = r.id and n.place = 'blocks' and not n.done), 'since', coalesce(m.changed_by = $1 and m.changed_at > r.answered_at, false))::jsonb || case when r.thing is null then '{}'::jsonb else '{"thing": true}'::jsonb end
     from reviews r left join users a on a.id = r.answered_by where r.map_id = m.id and r.answer is not null order by r.answered_at desc limit 1) said`
 export const CARD_FROM = 'maps m left join groups g on g.id = m.group_id left join users own on own.id = m.user_id left join users c on c.id = m.changed_by left join users h on h.id = m.hand_id'
 
@@ -41,7 +41,7 @@ export interface Card {
   hand: Hand | null
   asks: Record<What, 'open' | 'yes' | 'not yet' | null>
   /** the last answer it got. drawing means there are notes on the drawing that aren't done, and since means whoever asks changed the map after that */
-  said: { id: string; what: What; yes: boolean; by: string | null; drawing: boolean; since: boolean } | null
+  said: { id: string; what: What; yes: boolean; by: string | null; drawing: boolean; since: boolean; /** it was about one giant thing out of somebody's words */ thing?: true } | null
   live: number | null
   /** somebody is still making it. one that's in the game counts again as soon as it changes */
   works: boolean

@@ -3,9 +3,11 @@
 import { nameFor } from '../names.ts'
 import type { Stage } from '../../paint/stage.ts'
 import type { Size } from './edit.ts'
+import { cuts, isFar, tall } from './far.ts'
 import { allThens, GOES, HARM, jobOf, KEYS, noteOf, rulesOf, type Then } from './jobs.ts'
 import { barOf, base, floorOf, lookOf, offOf, wideOf, type Area, type Kept, type Thing } from './kept.ts'
 import { W } from '../../paint/stage.ts'
+import { inYear } from '../../paint/years.ts'
 import { lifted } from './order.ts'
 import { heartsOf, hops, jumps, pointsIn, starsOf } from './playing.ts'
 
@@ -58,23 +60,25 @@ function made(t: Thing, b: Book, x: string, y: string): string {
   const mid = turns && !look && t.kind !== 'thor' ? h / 2 : 0
   const turned = [...(t.angle ? [`angle=${n(t.angle)}`] : []), ...(mid ? ['joint="middle"'] : []), ...(t.depth ? [`layer="${t.depth}"`] : []), ...(up + mid ? [`z=${n(up + mid)}`] : [])]
   const does = [...(b.carried.has(t.id) ? [`kind="${base(t.name)}"`] : []), ...((rulesOf(t, 'click').length || jobOf(t, 'drag')) && t.kind !== 'button' ? ['clicks=True'] : []), ...(t.later ? ['alpha=0'] : [])]
+  const shines = t.shines && b.k.dark ? [`shines=${n(t.shines)}`] : []
+  if (t.kind === 'light') return `Actor(None, ${x}, ${/^[\d.-]+$/.test(y) ? n(Number(y) - t.h / 2) : `${y} - ${n(t.h / 2)}`}, shines=${n(t.shines ?? 0)})`
   if (t.kind === 'thor') {
     if (hops(b.k)) more.push('speed=0')
     else if (t.speed && t.speed !== 150) more.push(`speed=${n(t.speed)}`)
     if (t.scale && t.scale !== 1) more.push(`scale=${n(t.scale)}`)
-    return `self.player(${[x, y, ...more].join(', ')})`
+    return `self.player(${[x, y, ...more, ...shines].join(', ')})`
   }
   if (up) y = /^[\d.-]+$/.test(y) ? n(Number(y) + up) : `${y} + ${n(up)}`
   if (t.kind === 'words') return `Words(${[q(t.text ?? t.name), x, y, ...(t.size && t.size !== 1 ? [`size=${t.size}`] : []), ...(t.color && t.color !== '#ffffff' ? [`color="${t.color}"`] : []), ...(t.plate ? ['plate=True'] : []), ...turned, ...does].join(', ')})`
   if (t.kind === 'bar') return `self.bar(${[x, y, n(t.w), n(t.h), `"${t.color ?? '#8fdcc6'}"`, n(jobOf(t, 'holds')?.start ?? 50)].join(', ')})`
   if (t.kind === 'rope') { const far = (v: string, d: number) => (/^-?[\d.]+$/.test(v) ? n(Number(v) + d) : d ? `${v} ${d < 0 ? '-' : '+'} ${n(Math.abs(d))}` : v); return `Line(${[`self.hangs(${[x, y, far(x, t.to?.[0] ?? 0), far(y, t.to?.[1] ?? 0), n(t.sag ?? 0)].join(', ')})`, `"${t.color ?? '#ffffff'}"`, n(t.w), ...(t.depth === 'floor' ? ['layer="floor"'] : []), ...(t.later ? ['alpha=0'] : [])].join(', ')})` }
   if (t.kind === 'button') return `Button(${[q(t.text ?? t.name), x, y, ...turned, ...does].join(', ')})`
-  if (!look && b.byName && t.kind === 'box' && !t.plain) return `Actor(${[q(nameFor(base(t.name))), x, y, ...(t.angle ? [`angle=${n(t.angle)}`] : []), ...(t.depth ? [`layer="${t.depth}"`] : []), ...(up ? [`z=${n(up)}`] : []), ...does].join(', ')})`
-  if (!look) return `Box(${[x, y, n(t.w), n(t.h), `"${t.color ?? '#9aa0aa'}"`, ...turned, ...does].join(', ')})`
+  if (!look && b.byName && t.kind === 'box' && !t.plain) return `Actor(${[q(nameFor(base(t.name))), x, y, ...(t.angle ? [`angle=${n(t.angle)}`] : []), ...(t.depth ? [`layer="${t.depth}"`] : []), ...(up ? [`z=${n(up)}`] : []), ...does, ...shines].join(', ')})`
+  if (!look) return `Box(${[x, y, n(t.w), n(t.h), `"${t.color ?? '#9aa0aa'}"`, ...turned, ...does, ...shines].join(', ')})`
   if (t.scale && t.scale !== 1) more.push(`scale=${n(t.scale)}`)
   if (t.flip) more.push('flip=True')
   if (b.wide.has(t.id)) more.push(`wide=${Math.round(w)}`)
-  return `Actor(${[q(look), x, y, ...more, ...turned, ...does].join(', ')})`
+  return `Actor(${[q(look), x, y, ...more, ...turned, ...does, ...shines].join(', ')})`
 }
 const plays = (t: Thing, art: Art) => (t.move && lookOf(t, art) ? t.move : null)
 /** what it does, no matter where it stands */
@@ -164,15 +168,25 @@ function firm(k: Kept): (t: Thing) => boolean {
   return (t) => !t.later && !t.does?.some((j) => GOES.includes(j.how) || j.how === 'blinks') && !allThens(t).some((a) => ['gone', 'again', 'else', 'take', 'fly'].includes(a.do)) && !others.has(base(t.name))
 }
 
+/** a place with something far away is a few pictures, each with how fast it goes along. they get cut out of the painting, so before there is one only the rows in between are there */
+function backs(k: Kept, place: Stage, isPainted: boolean): Row[] {
+  const rows = (k.layers ?? []).map((l) => `(${q(l.look)}, ${l.y}, ${n(l.slow)})`), [far, ...near] = cuts(place), of = ['place']
+  if (!isPainted) return [{ text: `scene = ${q(inYear('stage', k.stage))}`, of }, ...(rows.length ? list('backs', rows.map((say) => ({ say, of: 'place' }))) : [])]
+  return list('backs', [`("${far.name}", ${far.y}, ${n(k.far ?? 1)})`, ...rows, ...near.map((c) => `("${c.name}", ${c.y}, 1)`)].map((say) => ({ say, of: 'place' })))
+}
+/** the line over the class that cuts the painting along its ground */
+const sheets = (k: Kept, place: Stage, isPainted: boolean): Row[] => (isFar(k) && isPainted ? [{ text: `pictures("${inYear('stage', k.stage)}.png", ${W}, ${tall(place)}, "${cuts(place).map((c) => c.name).join(' ')}", whole=True)`, of: ['place'] }] : [])
+
 /** the lines on top of the class: the place, the floor and the walls. the pieces of the place are only for the gray room, and a painting has them in it */
 export function tops(k: Kept, place: Stage, isPainted: boolean, size: Size = SIZE): Row[] {
-  const f = floorOf(k, place), own = !k.scene, off = offOf(k), long = (k.long ?? 1) > 1, tiles = long ? Math.ceil(wideOf(k) / W) : 1
+  const f = floorOf(k, place), own = !k.scene, where = k.scene ?? inYear('stage', k.stage), off = offOf(k), long = (k.long ?? 1) > 1, tiles = long ? Math.ceil(wideOf(k) / W) : 1
   // a long place is the same one again and again, and every other one is turned over
   const named = own && !isPainted ? Array.from({ length: tiles }, (_, j) => place.shapes.flatMap((s, i) => (s.name ? [{ say: `(${q(s.name)}, ${four({ x: j * W + (j % 2 ? W - s.x - s.w : s.x) - off.x, y: s.y - off.y, w: s.w, h: s.h })})`, of: `p${i}` }] : []))).flat() : []
   const is = firm(k), stops = k.things.filter((t) => jobOf(t, 'stops')), walls = [...k.walls.map((w) => ({ say: `(${four(w)})`, of: w.id })), ...stops.filter(is).map((t) => ({ say: `(${four(foot(t, size))})`, of: t.id }))], r = k.rules ?? {}, lives = heartsOf(k)
   const count = pointsIn(k), played = [...new Set(k.things.flatMap((t) => allThens(t).flatMap((a) => (a.do === 'sound' ? noteOf(a.say)?.who ?? [] : []))))]
   return [
-    { text: long && (isPainted || k.scene) ? `backs = [(${q(k.scene ?? 'stage')}, ${-off.y}, 1)]` : `scene = ${q(k.scene ?? 'stage')}`, of: ['place'] },
+    ...(isFar(k) ? backs(k, place, isPainted) : [{ text: long && (isPainted || k.scene) ? `backs = [(${q(where)}, ${-off.y}, 1)]` : `scene = ${q(where)}`, of: ['place'] }]),
+    ...(k.dark ? [{ text: `darkness = ${n(k.dark)}`, of: ['place'] }] : []),
     ...(named.length ? list('painted', named) : []),
     ...(own || long || k.floor ? [{ text: `bounds = (${n(f.x)}, ${n(f.y)}, ${n(f.x + f.w)}, ${n(f.y + f.h)})`, of: ['floor'] }] : []),
     ...(walls.length ? list('walls', walls) : stops.length ? [{ text: 'walls = []', of: stops.map((t) => t.id) }] : []),
@@ -320,9 +334,10 @@ function parts(k: Kept, art: Art, size: Size, isPainted = false): { at: string; 
 export function whole(k: Kept, place: Stage, art: Art, isPainted: boolean, title: string, size: Size = SIZE): Row[] {
   const all = parts(k, art, size, isPainted), text = all.flatMap((p) => p.rows.map((r) => r.text)).join('\n'), uses = ['Actor', 'Box', 'Button', 'Line', 'Words', 'clamp', 'shuffled'].filter((w) => new RegExp(`\\b${w}\\(`).test(text)), hero = k.things.find((t) => t.kind === 'thor')
   const keys = [...(hero && !jobOf(hero, 'line') ? ['("arrows", "walk")'] : []), ...(/held\("space"\)/.test(text) ? ['("space", "hold")'] : /\bjump\(\)/.test(text) && !hero?.still ? ['("space", "jump")'] : /self\.spot\(/.test(text) ? ['("space", "use")'] : []), ...(/def click/.test(text) ? ['("mouse", "click")'] : [])], alive = k.things.some((t) => t.does?.length) || !!k.rules
+  const cut = sheets(k, place, isPainted)
   return [
     ...(/\bmath\./.test(text) ? [{ text: 'import math' }] : []), ...(/\brandom\./.test(text) ? [{ text: 'import random' }] : []), ...(/\b(math|random)\./.test(text) ? [{ text: '' }] : []),
-    { text: `from minigame import ${[...uses, 'Game'].sort().join(', ')}` }, { text: '' }, { text: '' },
+    { text: `from minigame import ${[...uses, 'Game', ...(cut.length ? ['pictures'] : [])].sort().join(', ')}` }, ...(cut.length ? [{ text: '' }, ...cut] : []), { text: '' }, { text: '' },
     { text: 'class MyGame(Game):' }, { text: `    title = ${q(title)}` }, ...(k.rules?.how ? [{ text: `    how = ${q(k.rules.how)}`, of: ['place'] }] : []), ...(alive && keys.length ? [{ text: `    controls = [${keys.join(', ')}]` }] : []),
     ...tops(k, place, isPainted, size).map((r) => ({ ...r, text: `    ${r.text}`, at: 'top' })),
     ...all.flatMap((p) => [{ text: '' }, ...p.rows.map((r) => ({ ...r, text: r.text ? `    ${r.text}` : '', at: p.at }))]),
@@ -334,10 +349,10 @@ export function only(k: Kept, place: Stage, art: Art, isPainted: boolean, picked
   const has = (r: Row) => r.of?.some((id) => picked.includes(id) || (picked.includes('walls') && id.startsWith('w'))) ?? false, top = tops(k, place, isPainted, size)
   // half a list is no python, so a wall brings all of them
   const lists = top.filter((r, i) => has(r) || (r.of && r.of.length > 1 && r.of.some((id) => picked.includes(id))) || (/^ {4}|^\]/.test(r.text) && owner(top, i).some((id) => picked.includes(id))))
-  const all = parts(k, art, size, isPainted), inn = all.filter((p) => p.at !== 'help').map((p) => ({ at: p.at, rows: /^(use|every)_/.test(p.at) ? p.rows.filter(has) : p.rows.slice(1).filter(has).map((r) => ({ ...r, text: r.text.slice(4) })) })).filter((p) => p.rows.length), some = [...(lists.length ? [{ at: '', rows: lists }] : []), ...inn]
+  const all = parts(k, art, size, isPainted), inn = all.filter((p) => p.at !== 'help').map((p) => ({ at: p.at, rows: /^(use|every)_/.test(p.at) ? p.rows.filter(has) : p.rows.slice(1).filter(has).map((r) => ({ ...r, text: r.text.slice(4) })) })).filter((p) => p.rows.length), cut = picked.includes('place') ? sheets(k, place, isPainted) : [], some = [...(cut.length ? [{ at: 'file', rows: cut }] : []), ...(lists.length ? [{ at: '', rows: lists }] : []), ...inn]
   if (some.length < 2) return { where: some[0]?.at === '' ? 'at the top of your game' : `in ${some[0]?.at ?? 'start'}`, rows: some[0]?.rows ?? [] }
   // some of it goes on top and some of it into start, so it says which is which
-  return { where: `in ${['', '', 'two', 'three', 'four', 'five', 'six'][some.length] ?? 'many'} places`, rows: some.flatMap((p, i) => [...(i ? [{ text: '' }] : []), { text: `# ${p.at ? (/_/.test(p.at) ? 'its own function' : `in ${p.at}`) : 'at the top of your game'}` }, ...p.rows]) }
+  return { where: `in ${['', '', 'two', 'three', 'four', 'five', 'six'][some.length] ?? 'many'} places`, rows: some.flatMap((p, i) => [...(i ? [{ text: '' }] : []), { text: `# ${p.at === 'file' ? 'over the class' : p.at ? (/_/.test(p.at) ? 'its own function' : `in ${p.at}`) : 'at the top of your game'}` }, ...p.rows]) }
 }
 /** everybody in the list a line belongs to */
 function owner(rows: Row[], at: number): string[] {

@@ -28,7 +28,7 @@ export const GAMES: Ready[] = [
     ...five('r', 'rock', [[210, 215], [390, 253]], (id, name, x, y) => box(`t${Number(id.slice(1)) + 3}`, name, x, y, 26, 22, 'gray', [touch({ do: 'heart' })])), ...five('c', 'coin', [[300, 170], [490, 210]], (id, name, x, y) => box(`t${Number(id.slice(1)) + 5}`, name, x, y, 20, 20, 'gold', [touch(point, { do: 'gone' })])), box('t8', 'flag', 598, 297, 20, 70, 'orange', [touch({ do: 'win' })])] },
 ]
 /** a whole game in the place of an empty one. the place itself stays the way it is */
-export const begins = (k: Kept, g: Ready): Kept => ({ v: 2, ...(k.scene && { scene: k.scene }), rules: { ...g.rules }, floor: k.floor, walls: k.walls, things: structuredClone(g.things) })
+export const begins = (k: Kept, g: Ready): Kept => ({ v: 2, ...(k.scene && { scene: k.scene }), ...(k.stage && { stage: k.stage }), rules: { ...g.rules }, floor: k.floor, walls: k.walls, things: structuredClone(g.things) })
 /** a picture of something he has already: from his island, or drawn */
 export type Own = { name: string; look: string; w: number; h: number }
 /** the same game with his own things in it, as big as the boxes were */

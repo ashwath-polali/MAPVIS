@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import type { Spot } from '../../server/client.ts'
 import type { IslandPage } from '../app/island.ts'
+import { codeFor, drawAreas, floorIn, isArea, opens, useAreas, type Rect } from './Areas.tsx'
 import { bend, fewer, grab } from './brush.ts'
 import { CROWD, cutOf, hereOf, linesFor, mineOf, Who } from './Here.tsx'
 import { canStand, floorNear } from './engine/play.js'
@@ -9,6 +10,9 @@ import { onSpots } from '../page/shortcuts.ts'
 import { backOrOn, Btn, InBar, Line, Panel, Part, Rail, Undos, useKeys, Zoom } from '../ui/pro.tsx'
 import { across, first, OnIsland, toolFor, TOOL_KEYS, Tools } from './Both.tsx'
 import { nameFor, shown } from './names.ts'
+import { PEOPLE, peopleIn, standing, type Somebody } from '../paint/people.ts'
+import { movesOf } from './game/pictures.ts'
+import { asNow, filmOf, stripOf, type Film } from './plays.ts'
 import { byLine, follow, put, REACH } from './put.ts'
 import type { Pt } from './stage.ts'
 import { Wrong } from '../ui/Say.tsx'
@@ -16,11 +20,11 @@ import { floorOf, sendTo, useErrand, type Floor } from './wrong.ts'
 import { knows } from '../ui/hint.ts'
 import { Notes, useLast } from './yes.tsx'
 
-type Tool = 'spots' | 'dock' | 'walks'
+type Tool = 'spots' | 'dock' | 'walks' | 'areas'
 type Pick = { kind: 'spot' | 'walk'; name: string } | null
 /** what the list sent him here for, and the next click puts it down */
 const CALLS: Record<string, string> = { host: 'Click where your host stands.', game: 'Click where the game starts.' }
-const SAYS: Record<Tool, string> = { spots: 'Click somebody to see more, and drag to move.', dock: 'Drag the ship to your dock.', walks: 'Draw where somebody walks.' }
+const SAYS: Record<Tool, string> = { spots: 'Click somebody to see more, and drag to move.', dock: 'Drag the ship to your dock.', walks: 'Draw where somebody walks.', areas: 'Pull over the ground.' }
 /** the panel on the right only shows up when something is chosen, but the island never moves for it */
 const side = () => 272
 const KEYS = onSpots(TOOL_KEYS)
@@ -105,7 +109,7 @@ export default function SpotsPage(props: IslandPage) {
   const floor = (p: Pt, within = 120): Pt | null => floorNear(p, (x, y) => stands({ x, y }), 0.72, within)
 
   /** in the sea or behind a wall, and nothing close enough that he gets to */
-  const off = (q: Spot) => q.kind !== 'spawn' && !!s?.doc() && !(q.stand ? gets(...q.stand) : floorNear(q, gets, 0.72, Math.min(q.r || 14, 200)))
+  const off = (q: Spot) => isArea(q) ? !!s?.doc() && !opens(q.rect, gets) : q.kind !== 'spawn' && !!s?.doc() && !(q.stand ? gets(...q.stand) : floorNear(q, gets, 0.72, Math.min(q.r || 14, 200)))
 
   // ---- one spot ----
   const chosen = pick?.kind === 'spot' ? spots.find((q) => q.name === pick.name) : undefined, walk = pick?.kind === 'walk' ? walks.find((q) => q.name === pick.name) : undefined
@@ -126,6 +130,8 @@ export default function SpotsPage(props: IslandPage) {
       if (all && follow(all, now.current.spots)) page.current.change({ 'map/assets.json': byLine(all) })
     }).catch(console.error)
   }
+  /** Thor goes to a spot. when somebody or something is there already he stops next to it, or nobody would see what it does */
+  const visits = (q: Spot) => s?.walk((hereOf(q) && [[20, 2], [-20, 2], [0, 14]].flatMap(([a, b]) => floor({ x: q.x + a, y: q.y + b }, 3) ?? [])[0]) || (q.stand ? { x: q.stand[0], y: q.stand[1] } : q))
   /** the host or the game, right where he clicked. they're only there once */
   const puts = (name: string, p: Pt) => {
     const all = now.current.spots, old = all.find((q) => q.name === name) ?? ({ name, kind: 'post', ...(name === 'host' && { placement: 'host' }) } as Spot), q = { ...old, ...placed(p, old) }
@@ -142,11 +148,24 @@ export default function SpotsPage(props: IslandPage) {
     setPick({ kind: 'spot', name })
     s?.walk(floor(p) ?? p)
   }
+  /** a new area, or one that somebody pulled somewhere else */
+  const keepArea = (rect: Rect, name?: string) => {
+    const all = now.current.spots, old = all.find((q) => q.name === name), at = floorIn(rect, gets) ?? { x: (rect[0] + rect[2]) / 2, y: (rect[1] + rect[3]) / 2 }, q: Spot = { ...(old ?? { name: nameFor('area', all.map((o) => o.name)), kind: 'region' }), x: Math.round(at.x), y: Math.round(at.y), rect }
+    mark()
+    saveSpots(old ? all.map((o) => (o === old ? q : o)) : [...all, q])
+    setPick({ kind: 'spot', name: q.name })
+  }
+  const area = useAreas(s, view, { on: tool === 'areas' && builds, all: spots, chosen, keep: keepArea, pick: (name) => setPick(name ? { kind: 'spot', name } : null) })
   const people = [...new Set(spots.filter((q) => q.placement).map((q) => q.name))]
+  /** the people somebody painted next to the host. one who has no place yet can get one, and all of them can go away again */
+  const [folk, setFolk] = useState<Somebody[]>([]), folkSha = props.map.files[PEOPLE]?.sha
+  useEffect(() => { if (folkSha) void page.current.file(PEOPLE).then((b) => b?.text()).then((s) => setFolk(peopleIn(s))).catch(() => {}); else setFolk([]) }, [folkSha])
+  const waiting = folk.flatMap((p) => { const url = props.map.files[`drafts/${p.id}/south.png`]?.url; return url && !spots.some((q) => q.placement === p.id) ? [{ ...p, url }] : [] })
+  const stays = (q?: Spot) => !!q?.placement && !standing({ files: page.current.map.files, spots: [q] }).length
   const drop = () => {
     const { pick, spots, walks } = now.current
     // the host has to be somewhere, so he can only stand somewhere else
-    if (!pick || !now.current.builds || (pick.kind === 'spot' && spots.find((q) => q.name === pick.name)?.placement)) return
+    if (!pick || !now.current.builds || (pick.kind === 'spot' && stays(spots.find((q) => q.name === pick.name)))) return
     mark()
     const it = pick.kind === 'spot' ? spots.find((q) => q.name === pick.name) : null
     setGone(`${it ? shown(it.name, it.label) : shown(pick.name)} is gone.`)
@@ -248,7 +267,7 @@ export default function SpotsPage(props: IslandPage) {
         mark()
         return saveDock(g ? { ...dock, thor: g } : { ...dock, ship: floor(p, 200) ?? p })
       }
-      if (f.holds) { const q = now.current.spots.find((q) => q.name === f.holds)!; setPick({ kind: 'spot', name: q.name }); s.walk(q.stand ? { x: q.stand[0], y: q.stand[1] } : q) }
+      if (f.holds) { const q = now.current.spots.find((q) => q.name === f.holds)!; setPick({ kind: 'spot', name: q.name }); visits(q) }
       else if (now.current.pick) setPick(null)
       // only after he said so. or a click next to somebody puts a new one there
       else if (s.solid(p) && now.current.adds) { setAdds(false); add(p) }
@@ -272,7 +291,7 @@ export default function SpotsPage(props: IslandPage) {
       if (e.key === 'Delete' || e.key === 'Backspace') return drop()
       const t = toolFor(e.key)
       if (t && t[3] === 'finish') return across(props.go, t[0])
-      if (t && now.current.builds && (t[0] === 'spots' || now.current.info)) { sendTo(null); setTool(t[0] as Tool); setPick(null) }
+      if (t && now.current.builds && (t[0] === 'spots' || t[0] === 'areas' || now.current.info)) { sendTo(null); setTool(t[0] as Tool); setPick(null) }
       if (e.key === ' ') { e.preventDefault(); space = true; el.style.cursor = 'grab' }
       if (e.key === '0') s.fit()
       if (e.key === '+' || e.key === '=' || e.key === '-') s.zoomAt(innerWidth / 2, innerHeight / 2, e.key !== '-')
@@ -291,16 +310,22 @@ export default function SpotsPage(props: IslandPage) {
   }, [s])
 
   // whoever python brings stands there already, so he sees what it's going to look like
-  const pics = useRef(new Map<string, Awaited<ReturnType<typeof cutOf>>>()), brings = JSON.stringify([spots.map((q) => [q.name, q.x, q.y, hereOf(q)]), walks.map((q) => [q.name, q.points[0], hereOf(q)])])
+  const pics = useRef(new Map<string, Awaited<ReturnType<typeof cutOf>>>()), films = useRef(new Map<string, Film | null>()), { files } = props.map
+  const brings = JSON.stringify([spots.map((q) => [q.name, q.x, q.y, hereOf(q), stripOf(files, hereOf(q))]), walks.map((q) => [q.name, q.points[0], hereOf(q)])])
   useEffect(() => {
     if (!s) return
     let gone = false
     // whoever walks along a line waits where it starts
     const at = [...now.current.spots.map((q) => ({ id: q.name, x: q.x, y: q.y, here: hereOf(q) })), ...now.current.walks.map((q) => ({ id: `walk ${q.name}`, x: q.points[0][0], y: q.points[0][1], here: hereOf(q) }))]
     const all = at.flatMap(({ here, ...q }) => (here ? [{ ...q, here, key: here.who ?? `thing ${here.thing}` }] : []))
-    void Promise.all(all.map(async ({ here, key }) => { if (!pics.current.get(key)) pics.current.set(key, await cutOf(here, props.file)) })).then(() => {
+    const film = (h: typeof all[0]['here']) => { const is = stripOf(files, h); return is ? `${is.file} ${is.sha} ${h.fps} ${h.rests}` : '' }
+    void Promise.all(all.map(async ({ here, key }) => {
+      const moves = film(here)
+      if (moves && !films.current.has(moves)) films.current.set(moves, await filmOf(files, here, props.file))
+      if (!pics.current.get(key)) pics.current.set(key, await cutOf(here, props.file))
+    })).then(() => {
       if (gone) return
-      s.guests(all.flatMap(({ id, x, y, here, key }) => { const p = pics.current.get(key); return p ? [{ id, ...p, x, y, does: here.does }] : [] }))
+      s.guests(all.flatMap(({ id, x, y, here, key }) => { const p = pics.current.get(key); return p ? [{ id, ...p, x, y, does: here.does, film: films.current.get(film(here)) }] : [] }))
       again()
     }, () => {})
     return () => { gone = true }
@@ -329,6 +354,7 @@ export default function SpotsPage(props: IslandPage) {
           if (q.stand && lit) g.ellipse(q.stand[0], q.stand[1], 5, 3).fill({ color: 0x8fdcc6, alpha: 0.75 }).stroke({ width: 1, color: 0x0b1a22 })
           if (q.kind === 'region' && q.rect) g.rect(q.rect[0], q.rect[1], q.rect[2] - q.rect[0], q.rect[3] - q.rect[1]).stroke({ width: 1, color: 0x8fdcc6 })
         }
+        if (tool === 'areas') drawAreas(g, spots, pick?.name, area.current, s.toPaper(1, 0).x - s.toPaper(0, 0).x)
       })
     }
   }, [s])
@@ -339,12 +365,12 @@ export default function SpotsPage(props: IslandPage) {
   const left = !!dock && !!s && dock.ship.x < s.w / 2, deep = !!dock && !!s && px(dock.ship)[1] + 42 * z + 58 > innerHeight - 40
   // somebody who walks all day does that by himself
   // the ones python brings, in the order they're on the map, so the same one twice gets a number
-  const brought = [...spots, ...walks].flatMap((q) => { const here = hereOf(q); return here ? [{ q, here }] : [] }), here = hereOf(open), before = brought.slice(0, brought.findIndex((b) => b.q === open)).map((b) => b.here)
-  const tells = builds && hand.current ? CALLS[hand.current] : errand?.todo && errand.tool === tool ? errand.todo : here?.who && brought.filter((b) => b.here.who).length > CROWD ? 'Too many people. Nobody finds your host.' : open ? (walk?.meta?.all_day ? 'No code needed.' : '') : says
+  const brought = [...spots, ...walks].flatMap((q) => { const here = hereOf(q); return here ? [{ q, here }] : [] }), here = asNow(files, hereOf(open)), before = brought.slice(0, brought.findIndex((b) => b.q === open)).map((b) => b.here)
+  const tells = builds && hand.current ? CALLS[hand.current] : errand?.todo && errand.tool === tool ? errand.todo : here?.who && brought.filter((b) => b.here.who).length > CROWD ? 'Too many people. Nobody finds your host.' : open ? (walk?.meta?.all_day || (here?.plays && !here.hidden) ? 'No code needed.' : '') : says
   const lines = here ? linesFor(here, walk ? { line: walk.name } : { spot: chosen!.name }, before) : walk?.meta?.all_day ? [] : walk ? [`yield route("${walk.name}"${walk.meta?.who ? `, who="${walk.meta.who}"` : ''})`, ...(walk.twoWay && !walk.closed ? [`yield route("${walk.name}"${walk.meta?.who ? `, who="${walk.meta.who}"` : ''}, backwards=True)`] : [`yield say("Here I am!"${walk.meta?.who ? `, who="${walk.meta.who}"` : ''})`])]
-    : chosen ? (chosen.placement ? [`yield walk_to("${chosen.name}")`, `yield say("Hi, Thor!", who="${chosen.name}")`] : [`yield walk_to("${chosen.name}")`, `yield say("Here we are.")`]) : []
+    : chosen ? (isArea(chosen) ? codeFor(chosen.name) : chosen.placement && !stays(chosen) ? [`@on_talk("${chosen.name}")`, `def ${chosen.name}():`, `    yield say("Go Panthers!", who="${chosen.name}")`] : chosen.placement ? [`yield walk_to("${chosen.name}")`, `yield say("Hi, Thor!", who="${chosen.name}")`] : [`yield walk_to("${chosen.name}")`, `yield say("Here we are.")`]) : []
 
-  const up = (q: Spot) => (s?.tall(q.placement ?? q.name) ?? 0) * z, low = s && tool === 'spots' ? places(spots.map((q) => ({ name: q.name, at: px(q), big: q === chosen, up: up(q) }))) : new Map<string, string>()
+  const up = (q: Spot) => (s?.tall(q.placement ?? q.name) ?? 0) * z, low = s && tool === 'spots' ? places(spots.filter((q) => !isArea(q)).map((q) => ({ name: q.name, at: px(q), big: q === chosen, up: up(q) }))) : new Map<string, string>()
   /** a name over somebody hangs above his hair */
   const sign = (q: Spot) => { const how = low.get(q.name) ?? '', [x, y] = px(q); return { how, style: { left: x, top: y - (how === 'low' || how === 'deep' ? 0 : up(q)) } } }
 
@@ -362,18 +388,19 @@ export default function SpotsPage(props: IslandPage) {
       <InBar>
         {builds && <Undos undo={!!undos.current.length && (() => jump('undo'))} redo={!!redos.current.length && (() => jump('redo'))} />}
       </InBar>
-      <Tools kit={props.map.kit} half="spots" now={tool} pick={(id) => pickTool(id as Tool)} off={(id) => !s || !builds || (id !== 'spots' && !info)} builds={builds} go={props.go} />
+      <Tools kit={props.map.kit} half="spots" now={tool} pick={(id) => pickTool(id as Tool)} off={(id) => !s || !builds || (id !== 'spots' && id !== 'areas' && !info)} builds={builds} go={props.go} />
       <OnIsland spots={spots} walks={walks} dock={!!dock} is={chosen ? chosen.name : walk ? `walk ${walk.name}` : tool === 'dock' ? 'dock' : undefined} open={(id, name) => go(id, name ? { kind: id === 'walks' ? 'walk' : 'spot', name } : null)} add={builds && s ? () => { sendTo(null); setTool('spots'); setPick(null); setAdds(!adds) } : undefined} rename={builds ? rename : undefined} renameWalk={builds ? renameWalk : undefined} />
       {s && dock && (tool === 'dock' || !spots.length) && <Ship at={px(dock.ship)} z={z} left={left} />}
       {it?.big && <TooBig {...props} />}
       {goneNote}
       {adds && !goneNote && <div className="p-note good"><span role="status">Click where it stands.</span><Btn keys="Esc" go={() => setAdds(false)}>Never mind</Btn></div>}
-      {s && tool === 'spots' && spots.map((q) => q.name !== pick?.name && <button key={q.name} data-spot={builds ? q.name : undefined} className={`spot ${off(q) ? 'bad' : ''} ${sign(q).how}`} style={sign(q).style} onClick={() => { setPick({ kind: 'spot', name: q.name }); s.walk(q.stand ? { x: q.stand[0], y: q.stand[1] } : q) }}>{shown(q.name, q.label)}</button>)}
+      {s && tool === 'areas' && spots.filter(isArea).map((q) => { const [left, top] = s.toScreen((q.rect[0] + q.rect[2]) / 2, q.rect[1]); return <button key={q.name} className={`spot ${off(q) ? 'bad' : q === chosen ? 'lit' : ''}`} style={{ left, top }} onClick={() => setPick({ kind: 'spot', name: q.name })}>{shown(q.name, q.label)}</button> })}
+      {s && tool === 'spots' && spots.map((q) => q.name !== pick?.name && !isArea(q) && <button key={q.name} data-spot={builds ? q.name : undefined} className={`spot ${off(q) ? 'bad' : ''} ${sign(q).how}`} style={sign(q).style} onClick={() => { setPick({ kind: 'spot', name: q.name }); visits(q) }}>{shown(q.name, q.label)}</button>)}
       {s && tool === 'spots' && chosen && <span data-spot={builds ? chosen.name : undefined} className={`spot ${off(chosen) ? 'bad' : 'lit'} ${sign(chosen).how}`} style={sign(chosen).style}>{shown(chosen.name, chosen.label)}</span>}
       {s && tool === 'walks' && walks.map((q) => <button key={q.name} className={`spot ${q.name === walk?.name ? 'lit' : ''}`} style={{ left: s.toScreen(...q.points[0])[0], top: s.toScreen(...q.points[0])[1] - s.tall(`walk ${q.name}`) * z }} onClick={() => setPick({ kind: 'walk', name: q.name })}>{shown(q.name)}</button>)}
       {s && dock && tool === 'dock' && <><span data-spot={builds ? 'ship' : undefined} className={`spot ${deep ? `sideways ${left ? '' : 'on-right'}` : 'low'}`} style={{ left: px(dock.ship)[0] + (left ? -1 : 1) * (deep ? 52 : 14) * z, top: px(dock.ship)[1] + (deep ? 14 : 42) * z }}>The ship stops here</span><span data-spot={builds ? 'thor' : undefined} className="spot lit" style={{ left: px(dock.thor)[0], top: px(dock.thor)[1] - 12 * z }}>Thor gets off here</span></>}
       {s && open && (
-        <Panel right title={walk ? 'A walk' : first(chosen!) ? shown(chosen!.name) : chosen!.placement || here?.who ? 'Somebody' : here ? 'Something' : 'A spot'} key={`${pick!.kind}`}>
+        <Panel right title={walk ? 'A walk' : first(chosen!) ? shown(chosen!.name) : chosen!.placement || here?.who ? 'Somebody' : here ? 'Something' : isArea(chosen!) ? 'An area' : 'A spot'} key={`${pick!.kind}`}>
           {chosen && off(chosen) && <Part><Wrong say="Thor can't get here." /></Part>}
           <Part name="Name">
             {builds ? <Named key={open === walk ? 'walk' : 'spot'} spot={{ ...open, ...(first(open) && { label: shown(open.name) }) }} rename={(said) => (walk ? renameWalk(walk, said) : rename(chosen!, said))} /> : <span>{shown(open.name)}</span>}
@@ -387,9 +414,9 @@ export default function SpotsPage(props: IslandPage) {
             </Part>
             <Part name="Which way">{seg([['One way', 'one'], ['Back too', 'two'], ['Round', 'round']] as const, walk.closed ? 'round' : walk.twoWay ? 'two' : 'one', (v) => setWalk(walk.name, { twoWay: v === 'two', closed: v === 'round' }))}</Part>
           </>}
-          {chosen && builds && !chosen.placement && (chosen.kind === 'post' || chosen.kind === 'point') && <Part name="Who's here"><Who here={here} mine={mineOf(props.map.files)} set={(h) => { const { here: _, ...rest } = chosen.meta ?? {}; set(chosen.name, { meta: h ? { ...rest, here: h } : rest }) }} /></Part>}
+          {chosen && builds && !chosen.placement && (chosen.kind === 'post' || chosen.kind === 'point') && <Part name="Who's here"><Who here={here} mine={mineOf(files)} own={waiting} be={(id) => { const p = folk.find((o) => o.id === id)!, { here: _, ...rest } = chosen.meta ?? {}, q = { ...chosen, meta: rest, placement: id }; set(chosen.name, { ...q, ...placed(chosen, q), name: nameFor(p.name, spots.filter((o) => o !== chosen).map((o) => o.name)), label: p.name }) }} moves={movesOf(files, here?.thing ?? null)} paint={props.may.includes('paint') ? () => { sendTo({ say: '', there: false, page: 'paint', tool: 'MOVES' }); props.go('paint') } : undefined} set={(h) => { const { here: _, ...rest } = chosen.meta ?? {}; const meta = h ? { ...rest, here: h } : rest; set(chosen.name, { meta }); if (h && !here) visits({ ...chosen, meta }) }} /></Part>}
           {lines.length > 0 && <Part name="In island.py"><Code lines={lines} mark={open.name} /></Part>}
-          {builds && !chosen?.placement && <Part><Btn keys="Del" go={drop}>Delete</Btn></Part>}
+          {builds && !stays(chosen ?? undefined) && <Part><Btn keys="Del" go={drop}>Delete</Btn></Part>}
         </Panel>
       )}
       {keysBox}
@@ -401,7 +428,7 @@ export default function SpotsPage(props: IslandPage) {
 
 /** the name of a spot, the way a person writes it. Python's name for it is on the island */
 function Named({ spot, rename }: { spot: { name: string; label?: string }; rename: (said: string) => void }) {
-  const said = spot.label ?? spot.name.replaceAll('_', ' '), [v, setV] = useState(said), box = useRef<HTMLInputElement>(null), fresh = /^(spot|the walk|the round)( \d+)?$/.test(said)
+  const said = spot.label ?? spot.name.replaceAll('_', ' '), [v, setV] = useState(said), box = useRef<HTMLInputElement>(null), fresh = /^(spot|area|the walk|the round)( \d+)?$/.test(said)
   useEffect(() => { setV(said); if (fresh) box.current?.select() }, [spot.name])
   // players read this one over the key, so it never has Python's lines in it, whoever types them
   const done = () => { const name = v.replaceAll('_', ' ').trim(); if (name && name !== said) rename(name) }

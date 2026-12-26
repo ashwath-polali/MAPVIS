@@ -214,12 +214,15 @@ export const mapvis = {
   dropThing: (id: string) => drop(`/api/things/${id}`),
 
   // ---- painting ----
-  /** the words, the drawing and the pictures come out of the map. wish is what should be different from the last one */
-  paint: (map: string, what: Kind, wish = '', only?: string[]) => post<{ job: Job }>(`/api/maps/${p(map)}/paint`, { what, wish, ...(only && { only }) }),
+  /** the words, the drawing and the pictures come out of the map. wish is what should be different from the last one, year is for the place or the things of a later one, and who for somebody next to the host */
+  paint: (map: string, what: Kind, wish = '', only?: string[], year?: number, who?: string) => post<{ job: Job }>(`/api/maps/${p(map)}/paint`, { what, wish, ...(only && { only }), ...(year && { year }), ...(who && { who }) }),
   /** one move of one thing, like 'soup_pot-boil', for 1 or 2 */
+  /** the giant thing somebody typed. round counts how often the same words get painted, so a double click pays once */
+  paintGiant: (map: string, words: string, round = 1) => post<{ job: Job }>(`/api/maps/${p(map)}/paint`, { what: 'giant', wish: words, round }),
+  askGiant: (map: string, words: string) => post<{ review: Review }>(`/api/maps/${p(map)}/ask`, { what: 'paint', says: `From words: ${words}`, thing: words }),
   paintMove: (map: string, move: string, wish = '') => post<{ job: Job }>(`/api/maps/${p(map)}/paint`, { what: 'moves', move, wish }),
   /** one thing on a painting that's there already, for 1. box is where it is on that painting, and what comes back is the whole painting again */
-  paintPiece: (map: string, what: 'island' | 'game', of: string, box: Box, wish: string) => post<{ job: Job }>(`/api/maps/${p(map)}/paint`, { what, of, box, wish }),
+  paintPiece: (map: string, what: 'island' | 'game', of: string, box: Box, wish: string, year?: number) => post<{ job: Job }>(`/api/maps/${p(map)}/paint`, { what, of, box, wish, ...(year && { year }) }),
   /** answers when another picture is there, or after 25 seconds. ask again as long as state is 'painting', because that sends the next ones too */
   painting: (id: string) => ask<{ job: Job }>('GET', `/api/paint/${id}`),
   /** the owner looked at PixelLab, and a lost one was never painted. so the group gets it back */

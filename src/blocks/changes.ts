@@ -24,7 +24,7 @@ import { GROWN, type Grown } from './plan.ts'
 import type { Block, Color, Plan } from './plan.ts'
 import { isFloor, isThing, spotAt } from './plan.ts'
 import { repeated, startOf, type Repeating } from './repeat.ts'
-import { flipped, flippedAlong, numbersOf, roomOf, roomsOf, withNumber, type Numbers, type Spun, type Which } from './exact.ts'
+import { flipped, flippedAlong, mirroredPart, numbersOf, roomOf, roomsOf, withNumber, type Numbers, type Spun, type Which } from './exact.ts'
 import { named } from './names.ts'
 import { resizedAll } from './resized.ts'
 import { usedOf } from './room.ts'
@@ -174,7 +174,9 @@ export class Changes extends Island {
     if (!all.length) return
     if (now !== null && now !== undefined && all.every((b) => b.parts?.every((p) => p.shape))) return this.setNumber('turn', (((now + 90) % 360) + 360) % 360)
     const ms = all.map(middleOf), about: Pt | undefined = all.length > 1 ? [half(ms.reduce((s, m) => s + m[0], 0) / ms.length), half(ms.reduce((s, m) => s + m[1], 0) / ms.length)] : undefined
-    this.change(this.plan.blocks.map((b, i) => (this.chosen.includes(i) ? turned(b, about) : b)))
+    // a painted picture always looks at us, so it only looks the other way
+    const around = (b: Block) => (b.parts?.some((p) => p.painted) ? { ...b, parts: b.parts.map((p) => (p.painted ? mirroredPart(p) : p)) } : b)
+    this.change(this.plan.blocks.map((b, i) => (this.chosen.includes(i) ? around(turned(b, about)) : b)))
   }
 
   /** the whole island a quarter further, to look at it from another side */

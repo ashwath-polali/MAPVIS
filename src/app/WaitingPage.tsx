@@ -15,7 +15,7 @@ const WANTS: Record<Asked['what'], string> = { idea: 'has an idea', paint: 'want
 /** the same in one line of a list, with the name of the map in it */
 const SENT: Record<Asked['what'], [string, string]> = { idea: ['has an idea for', ''], paint: ['wants', 'painted'], game: ['wants', 'in the game'] }
 function Sent({ review }: { review: Review }) {
-  const [before, after] = SENT[review.what], far = litUp(review.lighthouse)
+  const [before, after] = review.thing ? ['wants one thing painted for', ''] : SENT[review.what], far = litUp(review.lighthouse)
   return <span><b className="n">{review.by}</b> {before} <b className="n">{review.map.title}</b> {after}{far && <b className={`lit-up ${far.endsWith('finished') ? 'teal' : 'dim'}`}>{far}</b>}</span>
 }
 
@@ -26,7 +26,7 @@ export const wentBack = (r: Review) => { justBack = r }
 /** who wants what, and next to an idea how far he is with his lighthouse */
 export function Wants({ review }: { review: Review }) {
   const far = litUp(review.lighthouse)
-  return <><b className="n">{review.by}</b> {WANTS[review.what]}{far && <b className={`lit-up ${far.endsWith('finished') ? 'teal' : 'dim'}`}>{far}</b>}</>
+  return <><b className="n">{review.by}</b> {review.thing ? 'wants one thing painted' : WANTS[review.what]}{far && <b className={`lit-up ${far.endsWith('finished') ? 'teal' : 'dim'}`}>{far}</b>}</>
 }
 
 /** everything in a group that waits for a yes, in one list. an idea gets its answer right here, and a map opens first */

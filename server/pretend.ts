@@ -48,7 +48,7 @@ function plain(w: number, h: number, n: number, alone = true): Buffer {
 
 /**
  * painted: a folder with one folder for each island, and in it guide.png and island.png, stage-guide.png and game.png,
- * and things, moves/soup_pot-boil, host, breathing/south, busy, face, cover and trophy with pictures in the order they came back
+ * and things, giant/skull, moves/soup_pot-boil, host, breathing/south, busy, face, cover and trophy with pictures in the order they came back
  */
 export function pretend(takes = 4000, painted?: string): Painter & { sent: Order[] } {
   const jobs = new Map<string, { at: number; pictures: Buffer[] }>(), sent: Order[] = []
@@ -61,7 +61,13 @@ export function pretend(takes = 4000, painted?: string): Painter & { sent: Order
   const picture = ({ route, body: b, part }: Order): Buffer[] => {
     const any = b as Record<string, any>
     if (route === 'generate-image-v2') return [any.image_size.width === 688 ? drawn(from64(any.reference_images[0].image), 'stage-guide.png', 'game.png') : drawn(from64(any.reference_images[0].image), 'guide.png', 'island.png')]
-    if (route === 'create-image-pixen') return [all('cover')?.[Number(part) - 1] ?? plain(any.image_size.width, any.image_size.height, Number(part), false)]
+    if (route === 'create-image-pixen') {
+      // a big thing has its name in front: big/ship in the folder of paintings, or a plain one
+      // a giant thing out of somebody's words is the one in giant/skull whose name is in the words, and every other try is the next one
+      if (part === 'giant/1') { const of = folders.flatMap((f) => (existsSync(path.join(f, 'giant')) ? readdirSync(path.join(f, 'giant')) : [])).find((w) => String(any.description).includes(w)), tries = of ? all('giant', of) : undefined; return [tries?.[(any.seed - 21) % tries.length] ?? plain(any.image_size.width, any.image_size.height, 1, true)] }
+      const [n, name] = part.split('/').reverse(), had = name ? all('big', name) : all('cover')
+      return [had?.[Number(n) - 1] ?? plain(any.image_size.width, any.image_size.height, Number(n), !!any.no_background)]
+    }
     if (route === 'edit-image-pixen' && any.seed === undefined) return [other(from64(any.image))]
     if (route === 'edit-image-pixen') return [all('face')?.[Number(part) - 1] ?? from64(any.image)]
     if (route === 'create-1-direction-object') return any.style_images ? all('trophy') ?? Array.from({ length: 16 }, (_, i) => plain(52, 52, i))

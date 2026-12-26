@@ -33,6 +33,11 @@ export function Read({ undos, idea, school, to, form, ...page }: IslandPage & { 
     if (waits) await mapvis.takeBack(last!.id)
     setFresh((await mapvis.ask(map.id, 'idea', '')).review)
   })
+  // who may say yes doesn't have to ask somebody else for it
+  const own = () => run(async () => {
+    if (!(await save().then(() => true, () => false))) return
+    setFresh((await mapvis.answer((await mapvis.ask(map.id, 'idea', '')).review.id, 'yes', '')).review)
+  })
   const answer = (what: 'yes' | 'not yet', words = '') => run(async () => {
     setFresh((await mapvis.answer(last!.id, what, words)).review)
     setBack(false)
@@ -44,8 +49,9 @@ export function Read({ undos, idea, school, to, form, ...page }: IslandPage & { 
     buttons = <><Btn off={busy} go={() => setBack(true)}>Send it back</Btn><Btn gold off={busy} go={() => void answer('yes')}>Yes</Btn></>
   } else if (!to) buttons = null
   else if (missing) buttons = <Btn gold tip="To the next empty box" go={() => to(missing)}>Next question</Btn>
-  else if (!school || checks) buttons = null
+  else if (!school) buttons = null
   else if (last?.answer === 'yes' && same) [say, buttons] = [`${last.answeredBy} said yes.`, null]
+  else if (checks) buttons = <Btn gold off={busy} go={() => void own()}>Say yes to it</Btn>
   else if (waits && same) [say, buttons] = [`${map.group!.owner} has it now, and you can already draw.`, null]
   else if (last?.answer === 'not yet' && same) [say, buttons] = ['Click the words you want to change.', null]
   else buttons = <Btn gold off={busy} go={() => void ask()}>{last ? 'Ask again' : 'Ask for a yes'}</Btn>

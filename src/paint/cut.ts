@@ -90,6 +90,9 @@ export function tight(p: Pix): Pix {
   return r.x1 > r.x0 ? piece(p, r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0) : p
 }
 
+/** the thing on a picture without what's around it. a picture from edge to edge stays the way it is, and without anybody who says so that's one that's big and full */
+export function alone(p: Pix, whole = Math.max(p.width, p.height) > 100 && edges(p.width, p.height).every((i) => p.data[i * 4 + 3] > 90)): Pix { return whole ? p : tight(cleaned(p)) }
+
 /** pictures of somebody on a canvas that grew, cut back to the size everybody else has. the feet stay together */
 export function framed(rows: Pix[], side = 80): Pix[] {
   const { width: w, height: h } = rows[0]

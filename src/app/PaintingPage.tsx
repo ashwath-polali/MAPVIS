@@ -10,7 +10,7 @@ import { A } from './way.tsx'
 
 type Wait = Painting['waits'][number]
 /** what one painting was of, behind the name of the map */
-const WHAT: Record<Kind, string> = { island: '', game: 'The game', things: 'Things on it', moves: 'A thing that moves', host: 'The host', breathing: 'The host, breathing', busy: 'The host, busy', face: "The host's face", cover: 'The cover', trophy: 'The trophy' }
+const WHAT: Record<Kind, string> = { island: '', giant: 'A giant thing', game: 'The game', things: 'Things on it', moves: 'A thing that moves', host: 'The host', breathing: 'The host, breathing', busy: 'The host, busy', face: "The host's face", cover: 'The cover', trophy: 'The trophy' }
 
 /** all about painting in a group: the key that pays for it, what's left, what waits for a yes and what got painted last */
 export function PaintingPage({ id, home, again }: With & { id: string }) {
@@ -42,7 +42,7 @@ export function PaintingPage({ id, home, again }: With & { id: string }) {
             <div className="a-row a-cols" role="row"><span role="columnheader">Map</span><span role="columnheader">Asked by</span><span role="columnheader">Cost</span><span role="columnheader">When</span></div>
             {got.lately.map((p) => (
               <div className="a-row" role="row" key={p.id}>
-                <span role="cell">{p.map ? <A className="n" to={`/map/${p.map.slug}`}>{p.map.title}</A> : 'A deleted map'}{WHAT[p.what] && <span className="dim">, {WHAT[p.what][0].toLowerCase() + WHAT[p.what].slice(1)}</span>}</span>
+                <span role="cell">{p.map ? <A className="n" to={`/map/${p.map.slug}`}>{p.map.title}</A> : 'A deleted map'}{WHAT[p.what] && <span className="dim">, {WHAT[p.what][0].toLowerCase() + WHAT[p.what].slice(1)}{p.year && ` of year ${p.year}`}</span>}</span>
                 <span role="cell" className="n">{p.by ?? <span className="dim">somebody who left</span>}</span>
                 <span role="cell">{p.cost}</span>
                 <span role="cell" className="dim">{p.state === 'painting' ? 'painting right now' : p.state === 'lost' ? `${when(p.at)}, PixelLab never answered` : when(p.at)}</span>

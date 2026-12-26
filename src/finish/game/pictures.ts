@@ -3,6 +3,7 @@ import type { IslandPage } from '../../app/island.ts'
 import { stripIn } from '../../paint/moves.ts'
 import { flat, H, W, type Stage } from '../../paint/stage.ts'
 import { noFigures } from '../../paint/lessons.ts'
+import { inYear } from '../../paint/years.ts'
 import { cutOf } from '../Here.tsx'
 import { floorOf, offOf, PLACES, type Cut, type Kept } from './kept.ts'
 
@@ -80,9 +81,9 @@ export class Pictures {
     return name ? this.ask(name.slice(4, -4), async () => { const b = await this.file(name); if (!b) return null; const c = await load(b); return { pic: c, w: c.width / many, h: c.height, many } }) : null
   }
 
-  /** the painting of the place, or null while there's none */
-  painting(sha: string | undefined): CanvasImageSource | null {
-    return sha ? this.ask(`stage ${sha}`, async () => { const b = await this.file('art/stage.png'); if (!b) return null; const c = await load(b); return { pic: c, w: c.width, h: c.height, many: 1 } })?.pic ?? null : null
+  /** the painting of the place, or null while there's none. a later school year can have one of its own */
+  painting(sha: string | undefined, year?: number): CanvasImageSource | null {
+    return sha ? this.ask(`stage ${sha}`, async () => { const b = await this.file(inYear('art/stage.png', year)); if (!b) return null; const c = await load(b); return { pic: c, w: c.width, h: c.height, many: 1 } })?.pic ?? null : null
   }
 
   /** one of the places every game can use */

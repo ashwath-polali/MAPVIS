@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { IslandPage } from '../app/island.ts'
 import { go as goTo } from '../app/way.tsx'
-import { sceneOf, useCodeFiles, useRounds, useScenes, yearsOf, type Round as Played } from './code/files.ts'
+import { sceneOf, useCodeFiles, useRounds, useYears, yearsOf, type Round as Played } from './code/files.ts'
 import { apart as whatsApart } from './game/asks.ts'
 import { Names, namesOf } from './game/Names.tsx'
 import { read as readPlan } from '../blocks/file.ts'
 import { read as readIdea } from '../idea/idea.ts'
 import { SIGNS } from '../page/icons.tsx'
 import { COLORS, H, readStage, START, W } from '../paint/stage.ts'
+import { inYear } from '../paint/years.ts'
 import { Btn, Frame, InBar, Line, Menu, Rail, Strip, Tool as Pick, typing, Undos, useKeys, Zoom } from '../ui/pro.tsx'
 import { onGame } from '../page/shortcuts.ts'
 import { Board, type Tool } from './game/board.ts'
+import { Can } from './game/Can.tsx'
 import { Code } from './game/Code.tsx'
 import { Draw } from './game/Draw.tsx'
 import css from './game/game.css?inline'
@@ -18,15 +20,17 @@ import { add, addWall, area, areaOf, around, beside, change, grouped, onto, put,
 import { becomes, GAMES, type Own } from './game/ready.ts'
 import { play as sound } from './sounds.ts'
 import { pictured, pieces, type Piece } from './game/isle.ts'
-import { floorOf, HIGH, lookOf, PLACES, read, squareAt, squaresOf, WIDE, wideOf, type Area, type Kept, type Thing } from './game/kept.ts'
+import { floorOf, HIGH, LIGHT, lookOf, PLACES, read, squareAt, squaresOf, WIDE, wideOf, type Area, type Kept, type Thing } from './game/kept.ts'
 import { Left } from './game/Left.tsx'
+import { dark } from './game/Light.tsx'
 import { drawn, Pictures, tinted, type Tint } from './game/pictures.ts'
 import { order } from './game/order.ts'
 import { Pictures_, type Choice } from './game/Pickers.tsx'
+import { WhichPlace } from './game/Places.tsx'
 import type { Round } from './game/playing.ts'
 import { Right } from './game/Right.tsx'
 import { stuck } from './game/walk.ts'
-import { mineOf } from './Here.tsx'
+import { mineOf, PEOPLE } from './Here.tsx'
 import { nameFor } from './names.ts'
 import { saved, useGone } from './kit.tsx'
 import { useInTheGame } from './NowWrite.tsx'
@@ -60,21 +64,25 @@ export default function GamePage(props: IslandPage) {
 
 /** the editor for one scene: what's on the screen, where it is, how big, and what the code calls it. what happens in the game gets written in VS Code */
 function Editor(props: IslandPage & { year: number; years: number; rounds: Played[] }) {
-  const { map, file, change: send, year, years, rounds } = props, STAGE = sceneOf(year), round = rounds.find((r) => r.year === year), [fresh, setFresh] = useState(false), may_ = props.may.includes('build'), own = map.files['art/stage.png']?.sha, live = useInTheGame(map)
+  const { map, file, change: send, year, years, rounds } = props, STAGE = sceneOf(year), round = rounds.find((r) => r.year === year), [fresh, setFresh] = useState(false), may_ = props.may.includes('build'), live = useInTheGame(map)
   const [now, setNow] = useState<Now | null>(null), may = may_ && !now?.kept.code, [picked, setPicked] = useState<string[]>([]), [tool, setTool] = useState<Tool>('move'), [plays, setPlays] = useState(false), [view, setView] = useState({ zoom: 1, whole: true })
   const [pop, setPop] = useState<{ at: DOMRect; id?: string } | null>(null), [draws, setDraws] = useState<{ id?: string; name: string; asks?: boolean; size: { w: number; h: number }; color?: string; was?: HTMLCanvasElement | null } | null>(null), [over, setOver] = useState<Round | null>(null), [isle, setIsle] = useState<Piece[]>([]), [idea, setIdea] = useState(''), /** it hangs on the mouse until it's put down */ [hangs, setHangs] = useState<Omit<Thing, 'id'> | null>(null), [mercy, setMercy] = useState(false), [ghosts, setGhosts] = useState<Now | null>(null), more = useRef(false), [menu, setMenu] = useState<{ x: number; y: number; id: string | null } | null>(null), [keys, keysBox] = useKeys(KEYS)
   const [tick, setTick] = useState(0), [naming, setNaming] = useState(0), canvas = useRef<HTMLCanvasElement>(null), board = useRef<Board>(undefined), spot = useRef<HTMLSpanElement>(null)
 
   // ---- what's kept ----
-  const last = useRef<Now>(undefined), past = useRef<Now[]>([]), next = useRef<Now[]>([]), same = useRef({ key: '', at: 0 }), wrote = useRef({ kept: '', place: '', floor: '' }), later = useRef(0)
-  const sums = [STAGE, 'drafts/stage.json'].map((n) => { const s = map.files[n]?.sha ?? ''; return s.startsWith('new') ? 'mine' : s }).join()
+  const last = useRef<Now>(undefined), past = useRef<Now[]>([]), next = useRef<Now[]>([]), same = useRef({ key: '', at: 0 }), wrote = useRef({ kept: '', floor: '' }), later = useRef<Record<string, number>>({})
+  /** what lies in the file of every place, the way this page knows it. a year can have a place of its own, and then it has a file of its own */
+  const places = useRef<Record<string, string>>({}), text = async (n: string) => (await file(n))?.text() ?? null, own = map.files[inYear('art/stage.png', now?.kept.stage)]?.sha
+  const sums = [STAGE, inYear('drafts/stage.json', now?.kept.stage)].map((n) => { const s = map.files[n]?.sha ?? ''; return s.startsWith('new') ? 'mine' : s }).join()
   useEffect(() => {
     let gone = false
-    void Promise.all([STAGE, 'drafts/stage.json'].map(async (n) => (await file(n))?.text() ?? null)).then(([kept, place]) => {
+    void text(STAGE).then(async (kept) => {
+      const its = read(kept), name = inYear('drafts/stage.json', its.stage), place = await text(name)
       // what comes back from the server is what this page wrote itself, most of the time
-      if (gone || (last.current && kept === (wrote.current.kept || null) && place === (wrote.current.place || null))) return
-      const n: Now = { kept: read(kept), place: readStage(place) ?? START }
-      wrote.current = { kept: kept ?? '', place: place ?? '', floor: lies(n.kept) }
+      if (gone || (last.current && kept === (wrote.current.kept || null) && place === (places.current[name] || null))) return
+      const n: Now = { kept: its, place: readStage(place) ?? START }
+      wrote.current = { kept: kept ?? '', floor: lies(n.kept) }
+      places.current[name] = place ?? ''
       last.current = n
       past.current = []
       next.current = []
@@ -83,16 +91,17 @@ function Editor(props: IslandPage & { year: number; years: number; rounds: Playe
     return () => { gone = true }
   }, [map.id, sums])
   const write = useCallback((n: Now) => {
-    const kept = saved(n.kept), place = JSON.stringify(n.place)
+    const kept = saved(n.kept), place = JSON.stringify(n.place), { stage } = n.kept, name = inYear('drafts/stage.json', stage)
     if (kept !== wrote.current.kept) { wrote.current.kept = kept; send({ [STAGE]: kept }) }
-    const floor = lies(n.kept), new_ = place !== (wrote.current.place || JSON.stringify(START))
+    // a place of its own is there from the start, also as long as it's empty
+    const floor = lies(n.kept), new_ = place !== (places.current[name] || (stage ? '' : JSON.stringify(START)))
     if (new_ || floor !== wrote.current.floor) {
-      wrote.current.place = place
-      if (new_) send({ 'drafts/stage.json': place })
+      places.current[name] = place
+      if (new_) send({ [name]: place })
       // the painter looks at a picture of it, and nobody needs a new one while he still pulls
-      clearTimeout(later.current)
+      clearTimeout(later.current[name])
       wrote.current.floor = floor
-      later.current = window.setTimeout(() => drawn(n.place, n.kept, pics).toBlob((b) => b && send({ 'drafts/stage-guide.png': b })), 400)
+      later.current[name] = window.setTimeout(() => drawn(n.place, n.kept, pics).toBlob((b) => b && send({ [inYear('drafts/stage-guide.png', stage)]: b })), 400)
     }
   }, [send])
   /** same keeps all the small steps of one pull or one word together, so ctrl+Z goes back over all of it */
@@ -169,7 +178,7 @@ function Editor(props: IslandPage & { year: number; years: number; rounds: Playe
     b.now = now; b.picked = picked; b.tool = plays ? 'move' : tool; b.brings = tool === 'put' ? hangs : null; b.ghosts = plays ? null : ghosts; b.may = may && !plays; b.art = art; b.painted = painted || !!scene
     pics.now(file, map.files)
     pics.cuts = now.kept.cuts ?? {}
-    b.back = (scene ? pics.lent(scene) : pics.painting(own)) ?? ground
+    b.back = (scene ? pics.lent(scene) : pics.painting(own, now.kept.stage)) ?? ground
     b.draw()
   }
   useEffect(() => { board.current?.draw() })
@@ -211,7 +220,7 @@ function Editor(props: IslandPage & { year: number; years: number; rounds: Playe
     const bd = board.current!, r = canvas.current!.getBoundingClientRect(), at = bd.to({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }), n = last.current!, f = floorOf(n.kept, n.place), g = n.kept.grid
     let x = Math.round(at.x), y = Math.round(Math.min(HIGH, Math.max(at.y + h / 2, f.y + 10)))
     if (g) { const { i, j } = squareAt(g, f, x, y); ({ x, y } = squaresOf(g, f)[j * g.across + i]) }
-    const m = add(n, { ...t, x, y })
+    const m = add(t.kind === 'light' && !n.kept.dark ? dark({ ...n, kept: { ...n.kept, things: [...n.kept.things] } }, 0.8) : n, { ...t, x, y })
     keep(m.now)
     setPicked([m.id])
     setTool('move')
@@ -225,7 +234,7 @@ function Editor(props: IslandPage & { year: number; years: number; rounds: Playe
     return look
   }
   /** the drawings that aren't in the game any more */
-  const spare = (now?.kept.drawn ?? []).filter((d) => !now!.kept.things.some((t) => lookOf(t, art) === d))
+  const spare = (now?.kept.drawn ?? []).filter((d) => !now!.kept.things.some((t) => lookOf(t, art) === d) && !now!.kept.layers?.some((l) => l.look === d) && now!.kept.ground?.look !== d)
   const toss = (look: string) => { const n = last.current!, rest = (n.kept.drawn ?? []).filter((d) => d !== look), { drawn: _, ...kept } = n.kept; send({ [`art/${look}.png`]: null }); keep({ ...n, kept: { ...kept, ...(rest.length && { drawn: rest }) } }) }
   /** another color in a picture. one that came with the game turns into a picture of his own, so everybody else keeps his coat */
   const tint = async (id: string, from: Tint, to: string) => {
@@ -253,6 +262,7 @@ function Editor(props: IslandPage & { year: number; years: number; rounds: Playe
     if (!t) {
       if (c.kind === 'words' || c.kind === 'wall' || c.kind === 'line') return setTool(c.kind)
       if (c.kind === 'bar') return middle({ kind: 'bar', name: 'bar', w: 160, h: 16, color: '#8fdcc6', does: [{ how: 'holds', start: 50, key: ' ', up: 40, down: -20 }, { how: 'when', is: 'full', then: [{ do: 'heart' }, { do: 'fill', n: -50 }] }, { how: 'when', is: 'empty', then: [{ do: 'heart' }, { do: 'fill', n: 50 }] }] }, 16)
+      if (c.kind === 'light') return middle({ kind: 'light', name: 'light', w: LIGHT.dot, h: LIGHT.dot, shines: LIGHT.shines }, LIGHT.dot)
       if (c.kind === 'plain') return setTool('box')
       if (c.kind === 'thor') return hang({ kind: 'thor', name: 'Thor', w: 16, h: 36 })
       if (c.kind === 'button') return hang({ kind: 'button', name: 'button', text: 'Go', w: 40, h: 26 })
@@ -263,7 +273,7 @@ function Editor(props: IslandPage & { year: number; years: number; rounds: Playe
     const done = c.kind === 'piece' && !c.many && map.files[`art/${nameFor(c.piece.name)}.png`] && !n.kept.drawn?.includes(nameFor(c.piece.name)) ? nameFor(c.piece.name) : null
     const pic = c.kind === 'piece' && !done ? await pictured(c.piece) : null, look = done ?? (c.kind === 'piece' ? pic && (await picture(c.piece.name, pic)) : c.look), kind = c.kind === 'who' ? 'who' as const : 'thing' as const, name = c.kind === 'piece' ? c.piece.name : c.look.replaceAll(/[_-]/g, ' ')
     if (!look) return
-    if (!t) return hang({ kind, look, name, w: 32, h: 32 })
+    if (!t) return hang({ kind, look, name, w: pic?.width ?? 32, h: pic?.height ?? 32 })
     // a box somebody pulled keeps about the size it had, and a name somebody gave it stays
     const p = t.kind !== 'box' ? null : pic ? { w: pic.width, h: pic.height } : pics.of(kind, look) ?? (await new Promise((r) => setTimeout(r, 300)), pics.of(kind, look)), k = p ? Math.max(0.25, Math.round(Math.min(t.w / p.w, t.h / p.h) * 4) / 4) : 1
     const old = t.look ?? '', named = !/^thing( \d+)?$/.test(t.name) && t.name.replace(/ \d+$/, '') !== old.replaceAll(/[_-]/g, ' ')
@@ -281,10 +291,10 @@ function Editor(props: IslandPage & { year: number; years: number; rounds: Playe
     setDraws(null)
     const look = await picture(name, pic)
     if (!look) return
-    if (!t || !a) return middle({ kind: 'thing', look, name, w: 32, h: 32 }, pic.height)
+    if (!t || !a) return middle({ kind: 'thing', look, name, w: pic.width, h: pic.height }, pic.height)
     // it stays exactly where it was drawn, without the empty rows around it
     const k = was ? t.scale ?? 1 : at.k, w = pic.width * k, h = pic.height * k
-    keep(change(last.current!, [t.id], { kind: 'thing', look, name, plain: undefined, scale: k === 1 ? undefined : k, x: Math.round(a.x + at.x * k + w / 2), y: Math.round(a.y + at.y * k + h) }))
+    keep(change(last.current!, [t.id], { kind: 'thing', look, name, plain: undefined, scale: k === 1 ? undefined : k, w: Math.round(w), h: Math.round(h), x: Math.round(a.x + at.x * k + w / 2), y: Math.round(a.y + at.y * k + h) }))
   }
   const away = () => {
     if (!picked.length) return
@@ -343,16 +353,23 @@ function Editor(props: IslandPage & { year: number; years: number; rounds: Playe
   const stop = () => { board.current?.stop(); setPlays(false); setOver(null); setSay('') }
   const once = () => { setOver(null); board.current?.play() }
   // what the code calls everybody, and what only one of the two knows about
-  const code = useCodeFiles(props), scenes = useScenes(props), size = board.current?.size
+  const code = useCodeFiles(props), all_ = useYears(props), scenes = useMemo(() => all_.map((s) => s.kept), [all_]), size = board.current?.size
   const all = useMemo(() => (now ? namesOf(now, art, code?.files ?? [], size) : []), [now, art, code, tick, size])
   const odd = useMemo(() => (now && code && !code.done && !now.kept.code ? whatsApart(code.files, [now.kept, ...scenes], art, now.kept) : null), [now, code, scenes, art])
   const toCode = (file_?: string, line?: number) => goTo(`/map/${map.slug}/code?${new URLSearchParams({ ...(round ? { year: String(year) } : {}), ...(file_ && { file: file_ }), ...(line && { line: String(line) }) })}`)
   /** somebody the code asks for, right where the code puts him */
-  const invite = (name: string, x = WIDE / 2, y = 200) => put_({ ...(CAST.students.includes(name) ? { kind: 'who' as const, look: name } : CAST.things.includes(name) || map.files[`art/${name}.png`] ? { kind: 'thing' as const, look: name } : { kind: 'box' as const, color: dye(last.current!) }), name: name.replaceAll(/[_-]/g, ' '), x, y, w: 40, h: 36 })
+  const invite = (name: string, x = WIDE / 2, y = 200) => put_({ ...(PEOPLE.includes(name) ? { kind: 'who' as const, look: name } : CAST.things.includes(name) || map.files[`art/${name}.png`] ? { kind: 'thing' as const, look: name } : { kind: 'box' as const, color: dye(last.current!) }), name: name.replaceAll(/[_-]/g, ' '), x, y, w: 40, h: 36 })
   /** all the way up or down in the list, and in the same order as before */
   const ends = (front: boolean) => {
     const all = order(last.current!.kept.things).map((t) => t.id), ids = all.filter((id) => picked.includes(id)), rest = all.filter((id) => !picked.includes(id))
     keep((front ? ids : ids.reverse()).reduce((n, id) => sort(n, id, front ? null : rest[0] ?? null), last.current!))
+  }
+  /** the same game in another place. the one of another year comes out of its own file, and what's in this one stays there */
+  const goesTo = async ({ scene, stage }: { scene?: string; stage?: number }) => {
+    const n = last.current!, { scene: _, stage: was, ...rest } = n.kept, name = inYear('drafts/stage.json', stage)
+    if (scene) return keep({ ...n, kept: { ...n.kept, floor: null, scene } })
+    if (stage !== was) places.current[name] = (await text(name)) ?? ''
+    keep({ kept: { ...rest, floor: null, ...(stage && { stage }) }, place: stage === was ? n.place : readStage(places.current[name]) ?? START })
   }
   const together = () => keep(grouped(last.current!, picked)), apart = () => keep(ungrouped(last.current!, picked))
   useEffect(() => { if (say && !plays) { const t = setTimeout(() => setSay(''), 3500); return () => clearTimeout(t) } }, [say, plays])
@@ -447,9 +464,11 @@ function Editor(props: IslandPage & { year: number; years: number; rounds: Playe
           </div>}
         </div>
         <Code size={board.current?.size} now={now} picked={picked} art={art} painted={painted} title={map.title} pick={setPicked} write={may ? () => props.go('code') : undefined} many={all.length} wrong={!!odd?.missing.length} from={now.kept.code && round ? { file: round.file, go: () => toCode() } : undefined}
+          can={<Can name={picked.length === 1 ? all.find((o) => o.of.length === 1 && o.of[0] === picked[0])?.name : undefined} />}
           names={<Names now={now} all={all} picked={picked} art={art} pics={pics} tick={tick} pick={setPicked} apart={odd} put={may ? (a) => invite(a.name, a.x, a.y) : undefined} open={toCode} />} />
       </main>
-      <Right now={now} picked={picked} may={may && !plays} painted={painted} art={art} files={map.files} pics={pics} tick={tick} size={board.current?.size ?? ((t) => ({ w: t.w, h: t.h }))} natural={(t) => board.current?.natural(t) ?? null} keep={keep} pick={setPicked} look={(id, at) => setPop({ at, id })} draw={draw} idea={idea} paint={() => props.go('paint')} naming={naming} tint={(id, from, to) => void tint(id, from, to)} show={show} begin={(kind) => void begin(kind)} ghosts={setGhosts} />
+      <Right now={now} picked={picked} may={may && !plays} painted={painted} art={art} files={map.files} pics={pics} tick={tick} size={board.current?.size ?? ((t) => ({ w: t.w, h: t.h }))} natural={(t) => board.current?.natural(t) ?? null} keep={keep} pick={setPicked} look={(id, at) => setPop({ at, id })} draw={draw} idea={idea} paint={() => { sendTo({ say: '', there: false, page: 'paint', tool: inYear('GAME', now.kept.stage) }); props.go('paint') }} naming={naming}
+        which={<WhichPlace kept={now.kept} year={year} own={all_.flatMap((s) => (s.kept.stage === s.year ? [s.year] : []))} painted={painted} go={(to) => void goesTo(to)} copy={() => void text('drafts/stage.json').then((t) => keep({ ...last.current!, place: readStage(t) ?? START }))} />} tint={(id, from, to) => void tint(id, from, to)} show={show} begin={(kind) => void begin(kind)} ghosts={setGhosts} />
       <Line left={<span role="status">{left}</span>} middle={<><span ref={spot} />{wideOf(now.kept) > WIDE && !plays && <span className="gp-screens">{Array.from({ length: now.kept.long! }, (_, i) => <button key={i} type="button" data-tip={`Screen ${i + 1}`} onClick={() => board.current?.fit(i)}>{i + 1}</button>)}</span>}</>} right={<Zoom now={view.zoom} by={(w) => board.current?.zoomBy(w > 0 ? 1.25 : 0.8)} all={() => board.current?.fit()} name="Whole screen" />} help={keys} />
       {pop && <Pictures_ at={pop.at} close={() => setPop(null)} mine={mine} island={isle} thor={!hasThor} adds={!pop.id} people={!!pop.id && thingOf(now, pop.id)?.kind === 'who'} choose={(c) => void bring(c, pop.id)} spare={may ? spare : []} toss={toss} />}
       {draws && <Draw {...draws} done={(name, pic, at) => void drew(name, pic, at)} close={() => setDraws(null)} />}

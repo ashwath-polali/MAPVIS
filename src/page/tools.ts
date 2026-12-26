@@ -1,5 +1,5 @@
 import { inserted } from '../blocks/order.ts'
-import { landform } from '../blocks/landform.ts'
+import { landOf } from '../blocks/lands/index.ts'
 import type { Hands } from '../blocks/hands.ts'
 import type { LandLook, Made, Pen } from '../blocks/pencil/land.ts'
 import type { Brush } from '../blocks/pencil/brush.ts'
@@ -11,6 +11,7 @@ import { drawLink, drawRow, drawWay } from '../blocks/pencil/way.ts'
 import type { Block, Color } from '../blocks/plan.ts'
 import { isLink, isFloor } from '../blocks/plan.ts'
 import type { Line } from '../blocks/draw/lines.ts'
+import { under } from '../blocks/draw/space.ts'
 import type { Live } from './marks.ts'
 import { hexOf } from './swatches.ts'
 
@@ -28,6 +29,8 @@ export interface Picked {
   /** the pencil takes away instead of adding */
   cut: boolean
   side: { land: LandLook['side']; hill: LandLook['side'] }
+  /** which kind of land the first line on the ocean becomes, see src/blocks/lands */
+  lands: string
   wide: { water: number; path: number }
   /** what the water tool pours. nothing is what belongs on this island, or what is in the lake where the line starts */
   flows: string | null
@@ -50,7 +53,7 @@ export interface Picked {
   called: string
 }
 
-export const START: Picked = { tool: 'land', pen: 'free', cut: false, side: { land: undefined, hill: undefined }, wide: { water: 1.6, path: 2 }, flows: null, fill: false, pier: false, pattern: null, way: 'sand', shape: null, color: 'cream', thing: null, brush: { size: 1, wide: 5, many: 3 }, asks: '', called: '' }
+export const START: Picked = { tool: 'land', pen: 'free', cut: false, side: { land: undefined, hill: undefined }, lands: 'steps', wide: { water: 1.6, path: 2 }, flows: null, fill: false, pier: false, pattern: null, way: 'sand', shape: null, color: 'cream', thing: null, brush: { size: 1, wide: 5, many: 3 }, asks: '', called: '' }
 
 /** whatever somebody took stays in the hand until Escape, also his own things. only an answer of the idea and a place of the game are there once */
 export const stays = (t: Picked['thing'], called = '') => !!t?.blocks.length && !called
@@ -64,10 +67,10 @@ export function drawn(hands: Hands, k: Picked, line: Line, cut: boolean, named: 
   if (k.tool === 'shape') return drawFigure(d, line, { ...(hands.plan.blocks.some((b) => b.name === named.name) ? {} : named), color: k.color })
   if (k.tool === 'land') {
     const made = drawLand(d, s, { kind: 'land', up: 2, side: k.side.land }), { plan } = hands
-    // the first line on the ocean becomes a whole landform
+    // the first line on the ocean becomes a whole island of the kind that is picked, and the ship lands where the line begins
     if (!made || cut || k.pen !== 'free' || k.side.land || plan.blocks.some(isFloor)) return made
-    const all = landform(made.made[0], plan)
-    return { blocks: inserted(plan.blocks, all), made: all.slice(0, 1) }
+    const [b] = made.made, all = landOf(k.lands, b, plan, under(...line[0], b.h))
+    return { blocks: inserted(plan.blocks, all), made: all.filter(isFloor).slice(0, 1) }
   }
   if (k.tool === 'hill') return drawLand(d, s, { kind: 'hill', up: 4, side: k.side.hill })
   if (cut) return rubbed(d, line, k.tool === 'water' ? ['stream', 'pool'] : ['path', 'patch', 'line', 'stairs', 'bridge', 'dock', 'pier'])

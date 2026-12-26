@@ -2,8 +2,11 @@ import { NATURES, LIQUIDS, inNature } from '../blocks/nature.ts'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { colorsOf } from '../blocks/dyes.ts'
 import { THOR, only, type Which } from '../blocks/exact.ts'
+import { oval } from '../blocks/draw/lines.ts'
 import { called } from '../blocks/groups.ts'
+import { cardOf } from '../blocks/painted.ts'
 import type { Hands } from '../blocks/hands.ts'
+import { LANDS, landOf } from '../blocks/lands/index.ts'
 import { doing } from '../blocks/names.ts'
 import type { Repeating } from '../blocks/repeat.ts'
 import { sideOf } from '../blocks/pencil/land.ts'
@@ -19,6 +22,7 @@ import { SIGNS } from './icons.tsx'
 import type { Ring } from './rings.ts'
 import { offers } from './rings.ts'
 import type { Stage } from './stage.ts'
+import { Hangs } from './Hangs.tsx'
 import { hexOf } from './swatches.ts'
 
 interface Dye { name: string; now?: Color; set: (c: string) => void; grass?: boolean }
@@ -91,9 +95,9 @@ function Exact({ stage }: { stage: Stage }) {
 function Meets({ hands }: { hands: Hands }) {
   const all = hands.chosen.map((i) => hands.plan.blocks[i])
   if (!all.every((b) => isThing(b) && !b.hole)) return null
-  const what = (b: Block) => (b.walk ? 'on' : b.solid === false ? 'past' : 'into'), now = all.every((b) => what(b) === what(all[0])) ? what(all[0]) : '', flat = all.every((b) => b.kind === 'model')
-  const set = (to: string) => hands.set({ walk: to === 'on' || undefined, solid: to === 'past' ? false : undefined })
-  return <Part name="Thor"><div className="p-words" role="radiogroup" aria-label="Thor">{[['into', 'Bumps into it'], ...(flat ? [['on', 'Walks on it']] : []), ['past', 'Walks past']].map(([k, name]) => <button key={k} type="button" role="radio" aria-checked={now === k} className={now === k ? 'on' : ''} onClick={() => set(k)}>{name}</button>)}</div></Part>
+  const card = all.every((b) => !!cardOf(b)), what = (b: Block) => (b.through ? 'through' : b.walk ? 'on' : b.solid === false ? 'past' : 'into'), now = all.every((b) => what(b) === what(all[0])) ? what(all[0]) : '', flat = all.every((b) => b.kind === 'model')
+  const set = (to: string) => hands.set({ walk: to === 'on' || undefined, solid: to === 'past' ? false : undefined, ...(card && { through: to === 'through' || undefined }) })
+  return <Part name="Thor"><div className="p-words" role="radiogroup" aria-label="Thor">{[['into', 'Bumps into it'], ...(flat && !card ? [['on', 'Walks on it']] : []), ['past', 'Walks past'], ...(card ? [['through', 'Walks through']] : [])].map(([k, name]) => <button key={k} type="button" role="radio" aria-checked={now === k} className={now === k ? 'on' : ''} onClick={() => set(k)}>{name}</button>)}</div></Part>
 }
 
 /** the answers of the idea that nobody has drawn yet. one click says that this is it */
@@ -136,6 +140,9 @@ export function Chosen({ stage, keep, gone, children }: { stage: Stage; keep: (n
   const { hands } = stage, { plan, chosen, group } = hands, [i] = chosen, many = chosen.length > 1, b = plan.blocks[i]
   // Thor goes away with the numbers
   useEffect(() => () => stage.beside(false), [stage])
+  // what was chosen when Repeat opened. the copies get chosen too, and the panel would start over with every one of them
+  const before = useRef('')
+  if (!hands.circle && !stage.repeats) before.current = chosen.join()
   if (!b) return null
   const one = many ? null : only(b), rows = settingsOf(b).filter((s) => s.as !== 'color' && s.key !== 'solid' && !(s.key === 'walk' && isThing(b)) && chosen.every((k) => settingsOf(plan.blocks[k]).some((q) => q.key === s.key && q.as === s.as))), name = group ? (/^(Thing|Group)( \d+)?$/.test(plan.groups![group].name) ? '' : plan.groups![group].name) : many ? '' : b.name ?? '', could = offers(many ? { ...b, name: name || undefined } : b, stage.view.rings)
   const call = (v: string, answers?: string) => { if (group) hands.call(group, v, answers); else if (many) hands.toGroup(v.trim() || undefined, answers); else hands.call(i, v, answers) }
@@ -157,7 +164,7 @@ export function Chosen({ stage, keep, gone, children }: { stage: Stage; keep: (n
       <Part className="head"><i className="p-pic"><Pic blocks={chosen.map((k) => plan.blocks[k])} /></i><Name key={group ?? i} value={name} set={(v) => call(v)} could={could} answer={(r) => call(r.says, r.says)} /></Part>
       <This stage={stage} />
       <Exact stage={stage} />
-      <Dyes key={many ? 'many' : `colors ${i}`} dyes={dyesOf(hands, b)} />
+      {!cardOf(b) && <Dyes key={many ? 'many' : `colors ${i}`} dyes={dyesOf(hands, b)} />}
       {/* DRAW ON IT: page/Side.tsx comes in here, right under the colors */}
       {children}
       {!many && b.kind === 'land' && !plan.blocks.some((q) => q.kind === 'hill') && <Part><Btn tip="Rock along the back of it" go={() => hands.raise()}>Raise the back</Btn></Part>}
@@ -166,14 +173,15 @@ export function Chosen({ stage, keep, gone, children }: { stage: Stage; keep: (n
       {(rows.length > 0 || one) && (
         <Part className="settings">
           {rows.map((s) => <Setting_ key={s.key} s={s} b={b} set={(v) => hands.set({ [s.key]: v })} />)}
-          {one && <Yes name="It shines" on={!!one.lit} set={(on) => piece({ lit: on || undefined })} />}
-          {one?.line && <Yes name="It lies down" on={!!one.lies} set={(on) => piece({ lies: on || undefined, tilt: undefined, size: [one.size![0], one.size![2], one.size![1]] })} />}
-          {one?.shape === 'drawn' && <Yes name="Flat like a board" on={!!one.flat} set={(on) => piece({ flat: on || undefined })} />}
+          {one && !one.painted && <Yes name="It shines" on={!!one.lit} set={(on) => piece({ lit: on || undefined })} />}
+          <Hangs hands={hands} />
+          {one?.line && !one.painted && <Yes name="It lies down" on={!!one.lies} set={(on) => piece({ lies: on || undefined, tilt: undefined, size: [one.size![0], one.size![2], one.size![1]] })} />}
+          {one?.shape === 'drawn' && !one.painted && <Yes name="Flat like a board" on={!!one.flat} set={(on) => piece({ flat: on || undefined })} />}
         </Part>
       )}
       {hands.things().length > 1 && <Part name="Line up"><div className="p-three"><Btn tip="One row, down to the right" go={() => hands.lineUp('x')}>Row \</Btn><Btn tip="One row, down to the left" go={() => hands.lineUp('y')}>Row /</Btn><Btn tip="The same way between them" off={hands.things().length < 3} go={() => hands.spaceOut()}>Space</Btn><Btn go={() => hands.lineUpTo('left')}>Left</Btn><Btn go={() => hands.lineUpTo('middle')}>Middle</Btn><Btn go={() => hands.lineUpTo('right')}>Right</Btn><Btn tip="All of them stand as high" go={() => hands.lineUpTo('feet')}>Feet</Btn><Btn tip="All of them end as high" go={() => hands.lineUpTo('tops')}>Tops</Btn><Btn tip="Their middles are as high" go={() => hands.lineUpTo('hearts')}>Hearts</Btn></div></Part>}
       <Mirrors hands={hands} />
-      {chosen.some((k) => isThing(plan.blocks[k]) || isFloor(plan.blocks[k])) && <Repeat key={hands.circle || stage.repeats ? 'on' : chosen.join()} stage={stage} />}
+      {chosen.some((k) => isThing(plan.blocks[k]) || isFloor(plan.blocks[k])) && <Repeat key={before.current} stage={stage} />}
       <div className="p-acts">
         <Btn quiet pic={SIGNS.copy} tip="Another one" keys="Ctrl D" go={() => (hands.copy(), hands.paste())}>Copy</Btn>
         <Btn quiet pic={SIGNS.turn} tip="A quarter further" keys="R" go={() => hands.turn()}>Turn</Btn>
@@ -231,6 +239,14 @@ function Repeat({ stage }: { stage: Stage }) {
 /** a small island of each kind, to pick from */
 const SAMPLE = (nature: string): Block[] => ([{ kind: 'land', shape: [[-4, -2], [-1, -4], [4, -3], [4, 2], [1, 4], [-4, 3]], h: 3 }, { kind: 'tree', at: [-1.5, -1], h: 4.5, of: NATURES[nature].tree }] as Block[]).map((b) => inNature(b, { nature } as Plan))
 const SAMPLES = Object.fromEntries(Object.keys(NATURES).map((k) => [k, SAMPLE(k)]))
+/** a small round line, and what it becomes as each kind of land. the pictures come out of the same functions as the island, so they show what somebody gets */
+const LINE: Block = { kind: 'land', shape: oval(0, 0, 14, 14, 24), h: 2 }
+const KINDS = new Map<string, Block[]>()
+const kindOf = (id: string): Block[] => KINDS.get(id) ?? KINDS.set(id, landOf(id, LINE, {})).get(id)!
+/** what the first line on the ocean becomes */
+export const Lands = ({ stage }: { stage: Stage }) => (
+  <div className="p-four natures">{LANDS.map((k) => <Pick key={k.id} pic={<Pic blocks={kindOf(k.id)} />} tip={k.tip} on={stage.picked.lands === k.id} go={() => stage.pick({ lands: k.id })}>{k.name}</Pick>)}</div>
+)
 /** what an island is made of. rock, ground, shore, trees and rivers come out of it */
 export const Natures = ({ stage }: { stage: Stage }) => {
   const now = stage.hands.plan.nature ?? stage.guess

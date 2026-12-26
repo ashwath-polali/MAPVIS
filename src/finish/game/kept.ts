@@ -3,6 +3,7 @@
 import { nameFor } from '../names.ts'
 import { readJobs, readRules, type Job, type Rules } from './jobs.ts'
 import { COLORS, H, START, W, type Shape, type Stage } from '../../paint/stage.ts'
+import { later } from '../../paint/years.ts'
 
 /** the screen of a game, and the painting behind it that's a little bigger. the game counts from the upper left corner of its screen */
 export const WIDE = 640, HIGH = 300, OFF = { x: 24, y: 42 }
@@ -10,7 +11,8 @@ export const WIDE = 640, HIGH = 300, OFF = { x: 24, y: 42 }
 /** the floor, a wall or a piece of the place: its upper left corner, and how wide and high it is */
 export type Area = { x: number; y: number; w: number; h: number }
 export type Wall = Area & { id: string; off?: boolean; held?: boolean; group?: string }
-export type Kind = 'thor' | 'who' | 'thing' | 'box' | 'words' | 'button' | 'bar' | 'rope'
+/** a light is there without a picture, for a lamp or a window that's painted */
+export type Kind = 'thor' | 'who' | 'thing' | 'box' | 'words' | 'button' | 'bar' | 'rope' | 'light'
 /** x and y are the middle of its feet, like in python */
 export type Thing = {
   id: string
@@ -50,6 +52,8 @@ export type Thing = {
   plate?: boolean
   /** the group it's in */
   group?: string
+  /** how far its light goes, in a game that's dark */
+  shines?: number
   /** Thor goes from square to square, one for every press */
   squares?: boolean
   /** the file and the line that puts it there, when the scene came out of the code of a finished game */
@@ -67,8 +71,15 @@ export interface Card { title: string; how: string; keys: [string, string][]; go
 const cardOf = (d: any): Card => ({ title: String(d.title ?? ''), how: String(d.how ?? ''), school: String(d.school ?? ''), keys: Array.isArray(d.keys) ? d.keys.filter((k: unknown) => Array.isArray(k) && k.length === 2).map((k: unknown[]) => [String(k[0]), String(k[1])] as [string, string]) : [],
   goals: Array.isArray(d.goals) ? d.goals.filter((g: unknown) => typeof g === 'string' || Number.isFinite(g)).slice(0, 3) : [] })
 export type Cut = [sheet: string, w: number, h: number, i: number, whole?: 1]
+/** a row of the same picture between the back and the ground. y is its upper edge, and slow is how fast it goes along: 0 stays where it is and 1 goes with the ground */
+export type Layer = { look: string; y: number; slow: number }
 export type Kept = {
   v: 2
+  /** how dark it is, from 0 to 1. only what shines can be seen then */
+  dark?: number
+  /** how fast the back of a long place goes along, everything over the line of its ground. it isn't there when all of it goes along */
+  far?: number
+  layers?: Layer[]
   /** it came out of the code of a finished game (scripts/scenes.py), so the code is where somebody changes it */
   code?: true
   /** pictures that are only a part of a file in art: which file, how big one is, the how manieth, and if the space around it stays */
@@ -83,6 +94,8 @@ export type Kept = {
   drawn?: string[]
   /** one of the places every game can use, or nothing for a place of his own */
   scene?: string
+  /** the school year whose own place that is. nothing is the one of year 1, and every year is in there until somebody gives it another one */
+  stage?: number
   /** how many screens long it is. the view goes along with Thor */
   long?: number
   grid?: Grid
@@ -124,7 +137,11 @@ const num = (v: unknown, a: number, b: number, or: number) => (typeof v === 'num
 const hex = (v: unknown) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : undefined)
 const text = (v: unknown, most: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, most) : undefined)
 const area = (v: any): Area | null => (v && typeof v === 'object' && !Array.isArray(v) && ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(v[k])) ? { x: num(v.x, 0, WIDE * LONGEST, 0), y: num(v.y, 0, HIGH, 0), w: num(v.w, 4, WIDE * LONGEST, 40), h: num(v.h, 4, HIGH, 20) } : null)
-const KINDS: Kind[] = ['thor', 'who', 'thing', 'box', 'words', 'button', 'bar', 'rope']
+const KINDS: Kind[] = ['thor', 'who', 'thing', 'box', 'words', 'button', 'bar', 'rope', 'light']
+/** how far a new light goes, and how big its dot is on the page */
+export const LIGHT = { shines: 90, dot: 14 }
+/** a number from 0 to 1 with two places, or nothing */
+const part = (v: unknown, most: number) => (typeof v === 'number' && v >= 0 && v <= most ? Math.round(v * 100) / 100 : undefined)
 
 /** the next free number behind a letter */
 export function free(letter: string, all: { id: string }[]): string {
@@ -140,7 +157,7 @@ function thing(v: any, id: string): Thing | null {
     ...out, ...(hex(v.color) && { color: v.color }), ...(text(v.look, 60) && { look: v.look }), ...(v.plain === true && { plain: true }), ...(scale !== 1 && { scale }), ...(angle && { angle }), ...(v.flip === true && { flip: true }),
     ...((v.depth === 'floor' || v.depth === 'air') && { depth: v.depth }), ...(text(v.move, 60) && { move: v.move }), ...(typeof v.text === 'string' && { text: v.text.slice(0, 200) }), ...([1, 2, 3].includes(v.size) && { size: v.size }),
     ...(Number.isFinite(v.speed) && { speed: num(v.speed, 10, 900, 150) }), ...(v.off === true && { off: true }), ...(v.held === true && { held: true }),
-    ...(v.later === true && { later: true }), ...(v.still === true && { still: true }), ...(v.plate === true && { plate: true }), ...(text(v.group, 12) && { group: v.group }), ...(v.squares === true && { squares: true }), ...(Array.isArray(v.code) && typeof v.code[0] === 'string' && Number.isFinite(v.code[1]) && { code: [v.code[0], v.code[1]] as [string, number] }),
+    ...(v.later === true && { later: true }), ...(v.still === true && { still: true }), ...(v.plate === true && { plate: true }), ...(text(v.group, 12) && { group: v.group }), ...((kind === 'light' || v.shines > 0) && { shines: num(v.shines, 4, WIDE, LIGHT.shines) }), ...(v.squares === true && { squares: true }), ...(Array.isArray(v.code) && typeof v.code[0] === 'string' && Number.isFinite(v.code[1]) && { code: [v.code[0], v.code[1]] as [string, number] }),
     ...(kind === 'rope' && { to: (Array.isArray(v.to) && v.to.length === 2 && v.to.every(Number.isFinite) ? [num(v.to[0], -WIDE * LONGEST, WIDE * LONGEST, 80), num(v.to[1], -HIGH, HIGH, 0)] : [80, 0]) as [number, number], ...(Number.isFinite(v.sag) && v.sag && { sag: num(v.sag, -300, 300, 0) }), ...(Array.isArray(v.tied) && v.tied.length === 2 && v.tied.some(Boolean) && { tied: v.tied.map((s: unknown) => (typeof s === 'string' ? s : '')) as [string, string] }) }), ...((jobs) => jobs.length > 0 && { does: jobs })(readJobs(v.does)),
   }
 }
@@ -157,7 +174,11 @@ export function read(said: string | null): Kept {
   const drawn = Array.isArray(d.drawn) ? [...new Set((d.drawn as unknown[]).filter((n): n is string => typeof n === 'string' && /^[a-z0-9_]{1,60}$/.test(n)))].slice(0, 100) : []
   const rules = readRules(d.rules), groups = Object.fromEntries(Object.entries(Object(d.groups)).slice(0, 100).flatMap(([id, name]) => (text(name, 40) && [...things, ...walls].some((t) => t.group === id) ? [[id, String(name).trim().slice(0, 40)]] : [])))
   const cuts = Object.fromEntries(Object.entries(Object(d.cuts)).filter((e): e is [string, Cut] => Array.isArray(e[1]) && typeof e[1][0] === 'string' && [1, 2, 3].every((i) => Number.isFinite((e[1] as unknown[])[i]))))
-  return { v: 2, ...(d.code === true && { code: true as const }), ...(Object.keys(cuts).length && { cuts }), ...(d.code === true && d.card && { card: cardOf(d.card) }), ...(PLACES[d.scene] && { scene: d.scene }), ...(d.long > 1 && { long: num(d.long, 1, LONGEST, 1) }), ...(d.grid && Number.isFinite(d.grid.across) && { grid: { across: num(d.grid.across, 1, 40, 8), down: num(d.grid.down, 1, 20, 4), ...(Array.isArray(d.grid.colors) && d.grid.colors.length === 2 && d.grid.colors.every(hex) && { colors: d.grid.colors as [string, string] }) } }), ...(typeof d.ground?.look === 'string' && /^[a-z0-9_]{1,60}$/.test(d.ground.look) && { ground: { look: d.ground.look, ...(d.ground.scale > 0 && { scale: Math.max(0.1, Math.min(8, Math.round(d.ground.scale * 100) / 100)) }) } }), ...(rules && { rules }), ...(Object.keys(groups).length && { groups }), ...(drawn.length && { drawn }), floor: area(d.floor), walls, things }
+  return { v: 2, ...(d.code === true && { code: true as const }), ...(Object.keys(cuts).length && { cuts }), ...(d.code === true && d.card && { card: cardOf(d.card) }), ...(PLACES[d.scene] && { scene: d.scene }), ...(later(d.stage) && { stage: d.stage }), ...(part(d.dark, 1) && { dark: part(d.dark, 1) }), ...(part(d.far, 0.95) !== undefined && { far: part(d.far, 0.95) }), ...layersOf(d.layers), ...(d.long > 1 && { long: num(d.long, 1, LONGEST, 1) }), ...(d.grid && Number.isFinite(d.grid.across) && { grid: { across: num(d.grid.across, 1, 40, 8), down: num(d.grid.down, 1, 20, 4), ...(Array.isArray(d.grid.colors) && d.grid.colors.length === 2 && d.grid.colors.every(hex) && { colors: d.grid.colors as [string, string] }) } }), ...(typeof d.ground?.look === 'string' && /^[a-z0-9_]{1,60}$/.test(d.ground.look) && { ground: { look: d.ground.look, ...(d.ground.scale > 0 && { scale: Math.max(0.1, Math.min(8, Math.round(d.ground.scale * 100) / 100)) }) } }), ...(rules && { rules }), ...(Object.keys(groups).length && { groups }), ...(drawn.length && { drawn }), floor: area(d.floor), walls, things }
+}
+function layersOf(all: unknown): Pick<Kept, 'layers'> {
+  const layers = (Array.isArray(all) ? all : []).filter((l) => l && typeof l.look === 'string' && /^[a-z0-9_-]{1,60}$/.test(l.look)).slice(0, 8).map((l): Layer => ({ look: l.look, y: num(l.y, -HIGH, HIGH, 0), slow: part(l.slow, 1) ?? 0.5 }))
+  return layers.length ? { layers } : {}
 }
 function before(d: any): Kept {
   const corners = (b: unknown): Area | null => (Array.isArray(b) && b.length === 4 && b.every(Number.isFinite) ? area({ x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] }) : null), things: Thing[] = []

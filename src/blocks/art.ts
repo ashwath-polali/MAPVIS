@@ -65,6 +65,13 @@ export function fitted(cells: Cells, w: number, h: number, toW: number, toH: num
   return out
 }
 
+/** the same picture with left and right the other way round */
+export function mirrored(art: Art): Art {
+  const { w, h, colors, px: _px, ...more } = art, was = cellsOf(art), out = new Uint8Array(was.length)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[y * w + x] = was[y * w + w - 1 - x]
+  return artOf(out, w, h, colors, more) ?? art
+}
+
 /** the same picture turned by so many quarters, clockwise */
 export function quartered<T extends Uint8Array | Uint8ClampedArray | Int32Array>(cells: T, w: number, h: number, quarters: number): T {
   const n = ((quarters % 4) + 4) % 4, W = n % 2 ? h : w, H = n % 2 ? w : h

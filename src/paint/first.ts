@@ -179,6 +179,9 @@ function colorsOf(bits: Bit[]): string[] {
 }
 /** how something was really built: its pieces with their colors, the biggest first, and what's drawn on it. nothing when its name is all there is to say */
 export function made(s: Seen): string {
+  // somebody had it painted out of his words, and the painter of the island sees it in the guide
+  const typed = s.bits.flatMap((q) => q.part.painted || [])[0], said = typeof typed === 'string' && typed.length > s.name.length + 4 ? `It is ${/^[aeiou]/i.test(typed) ? 'an' : 'a'} ${typed.replace(/[.\s]+$/, '')}. ` : ''
+  if (typed) return `${said}It is painted already, so keep its look and its colors.`
   const it = s.many > 1 || isMany(s.name) ? 'They' : 'It', has = it === 'It' ? 'has' : 'have', drawn = drawnOn(s), byHand = s.bits.some((q) => q.part.shape), shapes = byHand ? s.bits : []
   if (s.kind === 'patch') return drawn ? `It is ${drawn}.` : ''
   if (!shapes.length) return drawn ? `${it} ${has} ${drawn}.` : ''

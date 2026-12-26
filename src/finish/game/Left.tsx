@@ -25,6 +25,7 @@ export function Small({ pics, thing, art, size = 24, tick }: { pics: Pictures; t
     g.imageSmoothingEnabled = false
     if (thing.kind === 'thor') { if (pics.thor.naturalWidth) g.drawImage(pics.thor, 18, 2 * 78 + 4, 36, 40, 1, 0, size - 2, size) }
     else if (thing.kind === 'bar') { g.fillStyle = '#20232b'; g.fillRect(1, size / 2 - 5, size - 2, 10); g.fillStyle = thing.color ?? '#8fdcc6'; g.fillRect(3, size / 2 - 3, (size - 6) * 0.6, 6) }
+    else if (thing.kind === 'light') { const m = size / 2; g.fillStyle = '#ffe08a'; for (const [x, y, w, h] of [[-3, -3, 6, 6], [-1, -8, 2, 3], [-1, 5, 2, 3], [-8, -1, 3, 2], [5, -1, 3, 2]]) g.fillRect(m + x, m + y, w, h) }
     else if (thing.kind === 'rope') { g.strokeStyle = thing.color ?? '#ffffff'; g.lineWidth = 2; g.beginPath(); g.moveTo(2, 6); g.quadraticCurveTo(size / 2, size - 2, size - 2, 6); g.stroke() }
     else if (thing.kind === 'words' || thing.kind === 'button') { g.fillStyle = thing.kind === 'button' ? '#f0bd5c' : '#0b1a22'; g.fillRect(1, 4, size - 2, size - 8); g.fillStyle = thing.kind === 'button' ? '#2b1a0b' : thing.color ?? '#ffffff'; g.font = '16px Deckhand'; g.textAlign = 'center'; g.fillText('Ab', size / 2, size / 2 + 5) }
     else {

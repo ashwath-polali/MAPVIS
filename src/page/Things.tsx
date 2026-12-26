@@ -27,7 +27,7 @@ const Card = ({ i, on, take, twice }: { i: Item; on: boolean; take: () => void; 
 )
 
 /** everything that is already there, and a way to anything that isn't. a click takes a thing in the hand, and a drag on the island makes a row of it */
-export function Things({ now, own, pick, draw, put }: { now: Picked; own: Kept[]; pick: (more: Partial<Picked>) => void; draw: (name: string) => void; /** a double click puts it in the middle of what he sees */ put: (blocks: Item['blocks'], name: string) => void }) {
+export function Things({ now, own, pick, draw, words, put }: { now: Picked; /** the painter makes it out of what somebody typed */ words?: (name: string) => void; own: Kept[]; pick: (more: Partial<Picked>) => void; draw: (name: string) => void; /** a double click puts it in the middle of what he sees */ put: (blocks: Item['blocks'], name: string) => void }) {
   const ours = useOurs(), [tab, open] = useState(left ?? (own.length ? 'Mine' : 'Plants')), setTab = (name: string) => { left = name; open(name) }
   const tabs = useMemo((): Tab[] => [
     ...(own.length ? [{ name: 'Mine', parts: [{ items: own.map((k) => ({ ...k, own: true })) }] }] : []), ...TABS,
@@ -59,6 +59,7 @@ export function Things({ now, own, pick, draw, put }: { now: Picked; own: Kept[]
       {asks ? (
         <>
           <div className="make">
+            {words && <button onClick={() => words(asks)}><img src={file('shape-words')} alt="" draggable={false} /><span>From words</span></button>}
             <button onClick={() => draw(asks)}><img src={file('shape-drawn')} alt="" draggable={false} /><span>Draw it</span></button>
             <button onClick={() => pick({ tool: 'shape', called: asks })}><img src={file('tool-shape')} alt="" draggable={false} /><span>Build it out of shapes</span></button>
           </div>

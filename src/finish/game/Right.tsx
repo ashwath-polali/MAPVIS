@@ -3,10 +3,11 @@ import { Swatches } from '../../page/Swatches.tsx'
 import { Btn, Field, Mini, NumberField, Panel, Part, Yes } from '../../ui/pro.tsx'
 import { area, around, change, grouped, intoPlace, lineUp, outOfPlace, put, repeated, shift, spread, thingOf, turnedTo, typed, ungrouped, whatIs, type Again, type Now, type Side, type Size } from './edit.ts'
 import { Jobs, OUT } from './Jobs.tsx'
+import { Far, intoRow, Night, Shines } from './Light.tsx'
 import { ends, heartsOf, pointsIn, starsOf } from './playing.ts'
 import { GAMES, sounds } from './ready.ts'
 import { usesSpace, type Rules } from './jobs.ts'
-import { base, called, floorOf, HIGH, LONGEST, lookOf, OFF, pieces, PLACES, wideOf, type Card, type Grid, type Kept, type Thing } from './kept.ts'
+import { base, called, floorOf, HIGH, LONGEST, lookOf, OFF, pieces, wideOf, type Card, type Grid, type Kept, type Thing } from './kept.ts'
 import { Small } from './Left.tsx'
 import { Pop } from './Pickers.tsx'
 import { movesOf, tintsOf, type Pictures, type Tint } from './pictures.ts'
@@ -39,6 +40,8 @@ type Props = {
   /** what somebody wrote about his game on the Idea page */
   idea: string
   paint: () => void
+  /** which place it is, for the panel of the place */
+  which: ReactNode
   naming: number
   /** a color of its picture turns into another one */
   tint: (id: string, from: Tint, to: string) => void
@@ -49,7 +52,7 @@ type Props = {
   ghosts: (n: Now | null) => void
 }
 
-const KIND: Record<string, string> = { thor: 'Thor', who: 'Somebody', box: 'Box', words: 'Words', button: 'Button', bar: 'Bar', rope: 'Line', thing: 'Something' }
+const KIND: Record<string, string> = { thor: 'Thor', who: 'Somebody', box: 'Box', words: 'Words', button: 'Button', bar: 'Bar', rope: 'Line', light: 'Light', thing: 'Something' }
 /** what's chosen, and every number of it */
 export function Right(p: Props) {
   // which new one got its name last, so the field only takes the keys once
@@ -80,7 +83,7 @@ const TheCard = ({ card: { title, how, keys, goals, school } }: { card: Card }) 
 const live = (key: string, on: boolean) => (on ? key : `${key} done`)
 
 function One({ now, t, may, keep, art, files, pics, tick, size, natural, look, draw, pick, naming, named, tint, ghosts, painted }: Props & { t: Thing; named: { current: number } }) {
-  const { w, h } = size(t), real = natural(t), set = (more: Partial<Thing>, key?: string) => keep(change(now, [t.id], more), key), num = (key: string, on: boolean) => live(`${t.id} ${key}`, on), shown = lookOf(t, art), moves = movesOf(files, shown), text = t.kind === 'words' || t.kind === 'button', rope = t.kind === 'rope', bar = t.kind === 'bar', ties = (t.tied ?? []).filter(Boolean).map((id) => thingOf(now, id)?.name).filter(Boolean)
+  const { w, h } = size(t), real = natural(t), set = (more: Partial<Thing>, key?: string) => keep(change(now, [t.id], more), key), num = (key: string, on: boolean) => live(`${t.id} ${key}`, on), shown = lookOf(t, art), moves = movesOf(files, shown), text = t.kind === 'words' || t.kind === 'button', rope = t.kind === 'rope', bar = t.kind === 'bar', light = t.kind === 'light', mid = light ? t.h / 2 : 0, ties = (t.tied ?? []).filter(Boolean).map((id) => thingOf(now, id)?.name).filter(Boolean)
   const wide = (v: number, on: boolean) => set(real ? { scale: Math.max(0.05, Math.round((v / real.w) * 100) / 100) } : { w: v }, num('w', on)), high = (v: number, on: boolean) => set(real ? { scale: Math.max(0.05, Math.round((v / real.h) * 100) / 100) } : { h: v }, num('h', on))
   return <>
     <Part name={t.kind === 'thor' ? undefined : 'Name'}>
@@ -90,14 +93,14 @@ function One({ now, t, may, keep, art, files, pics, tick, size, natural, look, d
     <Part>
       <div className="p-two">
         <NumberField name="x" tip="Across, to its middle" value={t.x} step={1} per={2} set={(x, on) => keep(shift(now, [t.id], x - t.x, 0), num('x', on))} />
-        <NumberField name="y" tip="Down, to its feet" value={t.y} step={1} per={2} set={(y, on) => keep(shift(now, [t.id], 0, y - t.y), num('y', on))} />
+        <NumberField name="y" tip={light ? 'Down, to its middle' : 'Down, to its feet'} value={t.y - mid} step={1} per={2} set={(y, on) => keep(shift(now, [t.id], 0, y + mid - t.y), num('y', on))} />
         {rope && <><NumberField name="thick" value={t.w} step={1} min={1} max={40} per={6} set={(w, on) => set({ w }, num('w', on))} /><NumberField name="hangs" tip="How far its middle hangs down" value={t.sag ?? 0} step={2} min={-300} max={300} per={2} set={(v, on) => set({ sag: v || undefined }, num('sag', on))} /></>}
-        {!text && !rope && t.kind !== 'thor' && <>
+        {!text && !rope && !light && t.kind !== 'thor' && <>
           <NumberField name="wide" value={Math.round(w)} step={1} min={2} max={1280} per={2} set={wide} />
           <NumberField name="high" value={Math.round(h)} step={1} min={2} max={600} per={2} set={high} />
         </>}
         {t.kind === 'thor' ? <NumberField name="fast" tip="How far he goes in a second" value={t.speed ?? SPEED} step={10} min={10} max={900} set={(v, on) => set({ speed: v === SPEED ? undefined : v }, num('speed', on))} />
-          : t.kind !== 'button' && !bar && !rope && <NumberField name="turn" value={t.angle ?? 0} step={5} min={-360} max={360} set={(v, on) => set({ angle: v || undefined }, num('angle', on))} />}
+          : t.kind !== 'button' && !bar && !rope && !light && <NumberField name="turn" value={t.angle ?? 0} step={5} min={-360} max={360} set={(v, on) => set({ angle: v || undefined }, num('angle', on))} />}
         {t.kind === 'words' && <><Choice all={[[1, 'S'], [2, 'M'], [3, 'L']]} now={t.size ?? 1} set={(size) => set({ size: size === 1 ? undefined : (size as 2 | 3) })} /><Yes name="On a plate" on={!!t.plate} set={(on) => set({ plate: on || undefined })} /></>}
         {real && <Btn off={(t.scale ?? 1) === 1} tip="As big as it was painted" go={() => set({ scale: undefined })}>1 : 1</Btn>}
       </div>
@@ -105,11 +108,13 @@ function One({ now, t, may, keep, art, files, pics, tick, size, natural, look, d
       {t.kind === 'thor' && now.kept.grid && <Yes name="From square to square" on={!!t.squares} set={(on) => set({ squares: on || undefined })} />}
       {rope && (ties.length ? <Btn go={() => set({ tied: undefined })}>{`Untie from ${ties.join(' and ')}`}</Btn> : <span className="dim">Pull an end onto something to tie it</span>)}
     </Part>
+    {!text && !bar && !rope && <Shines now={now} t={t} keep={keep} />}
     <Jobs now={now} all={[t]} keep={keep} art={art} pics={pics} tick={tick} />
     {(t.kind === 'box' || t.kind === 'who' || t.kind === 'thing') && <Part name="Picture">
       <button type="button" className="gp-look" data-tip="Another picture" onClick={(e) => look(t.id, e.currentTarget.getBoundingClientRect())}><Small pics={pics} thing={t} art={art} size={32} tick={tick} /><span>{shown ? shown.replaceAll(/[_-]/g, ' ') : 'Plain box'}</span></button>
       <Btn go={() => draw(t.id)}>{shown ? 'Draw on it' : 'Draw it'}</Btn>
       {t.kind === 'thing' && shown && !painted && !now.kept.scene && <Btn tip="Side by side, from one end to the other" go={() => { keep({ ...now, kept: { ...now.kept, ground: { look: shown, ...(t.scale && { scale: t.scale }) }, things: now.kept.things.filter((o) => o.kind !== 'thing' || base(o.name) !== base(t.name) || lookOf(o, art) !== shown) } }); pick(['place']) }}>All over the ground</Btn>}
+      {(t.kind === 'thing' || t.kind === 'box') && shown && real && !now.kept.scene && (now.kept.long ?? 1) > 1 && <Btn tip="A row of it goes by slowly behind the game" go={() => { keep(intoRow(now, t, shown, real.h, (o) => o.kind === t.kind && base(o.name) === base(t.name) && lookOf(o, art) === shown)); pick(['place']) }}>Far away</Btn>}
       {shown && <Tints key={shown} pics={pics} kind={t.kind === 'who' ? 'who' : 'thing'} look={shown} set={(from, to) => tint(t.id, from, to)} tick={tick} />}
       {!shown && <Colors now={t.color} set={(color) => set({ color })} />}
       {shown && <Yes name="Looks the other way" on={!!t.flip} set={(on) => set({ flip: on || undefined })} />}
@@ -117,7 +122,7 @@ function One({ now, t, may, keep, art, files, pics, tick, size, natural, look, d
     {(t.kind === 'words' || bar || rope) && <Part name="Color"><Colors now={t.color} set={(color) => set({ color })} /></Part>}
     {moves.length > 0 && <Part name="Plays"><Choice all={[['', 'nothing'], ...moves.map((m): [string, string] => [m, m.replaceAll('_', ' ')])]} now={t.move ?? ''} set={(m) => set({ move: m || undefined })} /></Part>}
     {t.kind !== 'thor' && may && <Repeat now={now} ids={[t.id]} wide={size(t).w} keep={keep} pick={pick} ghosts={ghosts} />}
-    {!text && !bar && t.kind !== 'thor' && <Part name="In front or behind">
+    {!text && !bar && !light && t.kind !== 'thor' && <Part name="In front or behind">
       <Choice all={rope ? [['', 'Front', 'In front of everybody'], ['floor', 'Behind', 'Behind everybody']] : [['', 'By feet', 'Whoever is further down is in front'], ['air', 'Front', 'In front of everybody'], ['floor', 'Behind', 'Behind everybody']]} now={t.depth ?? ''} set={(d) => set({ depth: d === '' ? undefined : (d as Thing['depth']) })} />
       {t.kind === 'box' && !shown && may && !now.kept.scene && <Yes name="Part of the place" tip="Painted with it, and it never moves" on={false} set={() => { const n = intoPlace(now, t.id); keep(n.now); pick([n.id]) }} />}
       <Yes name="Not there at first" tip="Something else has to show it" on={!!t.later} set={(on) => set({ later: on || undefined })} />
@@ -167,11 +172,13 @@ function Flat({ now, id, keep, pick, painted }: Props & { id: string }) {
   </>
 }
 
-function ThePlace({ now, keep, painted, paint, pics, art, tick }: Props) {
+function ThePlace({ now, keep, painted, paint, which, pics, art, tick }: Props) {
   const { kept, place } = now, own = !kept.scene, set = (more: object, key?: string) => keep({ ...now, place: { ...place, ...more } }, key)
   return <>
     <Floors kept={kept} set={(k, key) => keep({ ...now, kept: k }, key)} />
-    <Part><Choice all={[['', 'Your own'], ...Object.entries(PLACES).map(([id, p]): [string, string] => [id, p.name])]} now={kept.scene ?? ''} set={(id) => { const { scene: _, ...rest } = kept; keep({ ...now, kept: { ...rest, floor: null, ...(id && { scene: id }) } }) }} /></Part>
+    <Part name="Light"><Night now={now} keep={keep} /></Part>
+    <Far now={now} keep={keep} painted={painted} pics={pics} art={art} tick={tick} />
+    {which}
     {own && <>
       {!painted && <><Part name="Wall"><Colors now={place.wall} set={(wall) => set({ wall })} /></Part>
       <Part name="Ground">{kept.ground && <div className="gp-look gp-tile"><Small pics={pics} thing={{ id: '', name: kept.ground.look, kind: 'thing', look: kept.ground.look, x: 0, y: 0, w: 0, h: 0 }} art={art} size={32} tick={tick} /><span>{kept.ground.look.replaceAll(/[_-]/g, ' ')}</span><Mini pic={OUT} tip="Take it off the ground" go={() => { const { ground: _, ...rest } = kept; keep({ ...now, kept: rest }) }} /></div>}<Colors now={place.floor} set={(floor) => set({ floor })} /><NumberField name="starts at" value={place.line - OFF.y} step={1} min={0} max={290} per={2} set={(v, on) => set({ line: v + OFF.y }, live('line', on))} /></Part></>}
@@ -252,6 +259,7 @@ function TheGame({ now, keep, idea, show, begin }: { now: Now; keep: Props['keep
       <div className="gp-rule"><Yes name="Time" on={!!r.clock} set={(on) => set({ clock: on ? 45 : undefined })} />{r.clock && <NumberField name="s" tip="Seconds" value={r.clock} step={5} min={5} max={600} set={(clock, on) => set({ clock }, num('clock', on))} />}</div>
       <div className="gp-rule"><Yes name="Hearts" on={hearts !== null} set={(on) => set({ lives: on ? 3 : undefined })} />{hearts !== null && <NumberField name="" tip="Hearts" value={hearts} step={1} min={1} max={9} per={8} set={(lives, on) => set({ lives }, num('lives', on))} />}</div>
       <div className="gp-rule"><Yes name="Done at" on={!!r.done} set={(on) => set({ done: on ? 10 : undefined })} />{r.done && <NumberField name="" tip="So many points and it's over" value={r.done} step={1} min={1} max={9999} per={8} set={(done, on) => set({ done }, num('done', on))} />}</div>
+      <Night now={now} keep={keep} />
       {!ends(kept) && <span className="gp-warn">It never ends</span>}
     </Part>}
     {!empty && points && <Part name="Points for a star"><div className="p-three">{stars.map((n, i) => <NumberField key={i} name="" tip={['One star', 'Two stars', 'Three stars'][i]} value={n} step={1} min={1} max={9999} per={8} set={(v, on) => set({ stars: stars.map((s, j) => (j === i ? v : j > i ? Math.max(s, v) : Math.min(s, v))) as [number, number, number] }, num('stars', on))} />)}</div></Part>}

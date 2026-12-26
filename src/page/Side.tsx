@@ -39,6 +39,7 @@ export function ontoOf(hands: Hands): Onto | null {
     const mid = p.p.reduce(([x, y], q) => [x + q[0] / p.p.length, y + q[1] / p.p.length], [0, 0])
     return spot && Math.abs(spot.h - p.h) < 0.3 ? { x: spot.x, y: spot.y, h: p.h, block: -1 } : { x: mid[0], y: mid[1], h: p.h, block: -1 }
   }
+  if (b.parts?.some((p) => p.painted)) return null
   if (uncut(b)) return { sheet: true, block: i, at: b.at! }
   return spotUnder(drawing, i, ...(all[0] === i && touched ? touched : ([] as unknown as [number, number])))
 }

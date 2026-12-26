@@ -34,7 +34,8 @@ export function gripsOf(b: Block, z: number): Handle[] {
   if (isFloor(b) && (b.shape || b.along)) {
     const front = outlineOf(b, true).reduce((m, p) => (p[0] + p[1] > m[0] + m[1] ? p : m))
     add('tall', 'tall', [...front, b.h ?? 0])
-  } else if (s && b.at) {
+  } else if (s?.painted && b.at) add('glift', 'lift', [b.at[0], b.at[1], z - 0.9])
+  else if (s && b.at) {
     const go = standing(s, ...b.at, z), top = s.top ?? (s.shape === 'cone' ? 0 : 1)
     add('gx', 'side', go([0.5, 0, 0.5]))
     add('gy', 'side', go([0, 0.5, 0.5]))

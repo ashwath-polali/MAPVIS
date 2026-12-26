@@ -19,6 +19,7 @@ import { does, pointers } from './pointers.ts'
 import { Tour, useTour } from '../ui/Tour.tsx'
 import { howFar, kitOf, sideOf, sidesOf, stepOf, type Step } from './steps.ts'
 import { useAhead } from './ahead.ts'
+import { usePlays } from '../finish/usePlays.ts'
 import { news } from '../finish/news.ts'
 import { A, go } from './way.tsx'
 
@@ -66,6 +67,7 @@ function Whole({ keeper, page, home, again }: With & { keeper: Keeper; page: Pag
   const play = () => { const at = visit.current; void playing(map).catch(() => null).then((to) => { if (visit.current !== at) return; setGame(to); setLost(!to) }) }
   const more = useMemo<IslandPage>(() => ({ map, file: keeper.file, change: keeper.change, save: keeper.save, look: () => keeper.look(), may: map.may, go: (to) => go(`/map/${map.slug}/${to}`), play }), [map, keeper])
   const list = useList(more)
+  usePlays(more, home.me!.nick)
   return (
     <>
       <Open key={keeper.turn} more={more} page={page} nick={home.me!.nick} game={game} stop={() => setGame(null)} />

@@ -7,6 +7,7 @@ import css from './finish.css?inline'
 import { read, write } from '../blocks/file.ts'
 import type { Plan } from '../blocks/plan.ts'
 import { repaired } from '../paint/spots.ts'
+import { standsNow } from '../paint/people.ts'
 import { askEarly, type Early } from './early.ts'
 import { Finish, nowPic, plane } from './finish.ts'
 import { isGray, painted, rawOf } from './gray.ts'
@@ -53,7 +54,7 @@ export function useIsland(props: IslandPage, right = () => 12, cover = covered) 
       stage.current = s
       if (import.meta.env.DEV) Object.assign(window, { stage: s })
       // nobody has to go through Finish first. a drawing gets its floor from here too
-      if (!painted(page.current.map.files)) void Finish.quietly(page.current).then((j) => { if (!gone) { job.current = j; j.hears(page.current) } })
+      if (!painted(page.current.map.files) || standsNow(page.current.map)) void Finish.quietly(page.current).then((j) => { if (!gone) { job.current = j; j.hears(page.current) } })
     }
     open().catch((e) => gone || setWrong(plain(e)))
     const size = () => { if (s) { s.covered = cover(right()); s.fit() } }
@@ -108,6 +109,9 @@ export function useIsland(props: IslandPage, right = () => 12, cover = covered) 
   // another drawing needs another floor
   const was = useRef(gray)
   useEffect(() => { if (was.current !== gray && stage.current) void Finish.quietly(page.current).then((j) => { job.current = j; j.hears(page.current) }); was.current = gray }, [gray])
+  // somebody next to the host got his place, or he's gone, and the map has to have him too
+  const folk = standsNow(props.map), had = useRef(folk)
+  useEffect(() => { if (had.current !== folk && stage.current) void Finish.quietly(page.current).then((j) => { job.current = j; j.hears(page.current) }); had.current = folk }, [folk])
   return { view, sea, it, none, wrong }
 }
 

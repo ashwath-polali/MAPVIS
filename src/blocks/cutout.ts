@@ -18,7 +18,7 @@ export function cleanSheet(w = 80, h = 64): Board {
 }
 
 /** everything that hangs together, also over a corner, the biggest first */
-function pieces(cells: Cells, w: number, h: number): number[][] {
+export function pieces(cells: Cells, w: number, h: number): number[][] {
   const seen = new Uint8Array(cells.length), out: number[][] = []
   for (let from = 0; from < cells.length; from++) {
     if (!cells[from] || seen[from]) continue
@@ -84,7 +84,7 @@ const perOf = (p: Part): [number, number] => [p.art!.front.w / p.size![0], p.art
 /** something that somebody drew goes back on its own sheet, so he can go on with it. nothing when it's something else */
 export function uncut(b: Block): Board | null {
   const all = b.kind === 'model' ? (b.parts ?? []) : [], turn = all[0]?.turn ?? 0, t = (turn * Math.PI) / 180
-  if (!all.length || !all.every((p) => p.shape === 'drawn' && !p.lies && p.art?.front && p.at && p.size && (p.turn ?? 0) === turn)) return null
+  if (!all.length || !all.every((p) => p.shape === 'drawn' && !p.painted && !p.lies && p.art?.front && p.at && p.size && (p.turn ?? 0) === turn)) return null
   const [per, up] = perOf(all[0]), spots = all.map((p) => { const x = p.at![0] * Math.cos(t) + p.at![1] * Math.sin(t), [pw, , ph] = p.size!; return { p, x0: x - pw / 2, x1: x + pw / 2, z0: p.at![2], z1: p.at![2] + ph } })
   const half = Math.max(...spots.map((s) => Math.max(Math.abs(s.x0), Math.abs(s.x1)))), high = Math.max(...spots.map((s) => s.z1)), least: [number, number] = [2 * Math.ceil(half * per), Math.ceil(high * up)], own = b.paper as [number, number] | undefined
   const sheet = cleanSheet(Math.min(480, Math.max(own?.[0] ?? 80, own ? least[0] : least[0] + 16)), Math.min(480, Math.max(own?.[1] ?? 64, own ? least[1] : least[1] + 8))), { w, h, cells, colors } = sheet

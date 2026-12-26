@@ -63,6 +63,8 @@ export class Hands extends Changes {
     if (circle) { const [x, y] = [circle.cx * THOR, circle.cy * THOR]; return [{ id: 'gmid', look: 'mid', x: atX(x, y), y: atY(x, y, circle.way === 'flat' ? this.drawing.floor(x, y) ?? 0 : circle.cz * THOR) }] }
     if (this.chosen.some((k) => this.plan.blocks[k]?.locked)) return []
     if (this.chosen.length > 1) return corners()
+    // a painted picture only gets bigger as a whole, or somebody would squeeze it
+    if (b?.parts?.length === 1 && b.parts[0].painted) return [...corners(), ...gripsOf(b, this.heightOf(i)), ...this.more()]
     return !b ? [] : b.kind === 'model' ? [...gripsOf(b, this.heightOf(i)), ...this.more()] : this.pencil && isFloor(b) && b.shape ? [...gripsOf(b, this.heightOf(i)), ...corners()] : handlesOf(b, this.heightOf(i), this.lowOf(i))
   }
 

@@ -10,8 +10,12 @@ import { full } from '../../src/paint/full.ts'
 import { pixelLab, pretend, type Came, type Painter, type Sent } from '../../server/painter.ts'
 import { pixels, png } from '../../server/png.ts'
 import { sha256 } from '../../server/vault.ts'
-import { KINDS, OURS, ROUND, WAYS, type Kind, type Order } from '../../src/paint/orders.ts'
+import { KINDS as ALL, OURS, ROUND, WAYS, type Kind, type Order } from '../../src/paint/orders.ts'
+import { read } from '../../src/paint/words.ts'
 import { b64, listening, open, people, plainPng, pngOf, world, type Somebody, type World } from './helper.ts'
+
+/** the giant thing out of somebody's words needs those words first, so it has a test of its own */
+const KINDS = ALL.filter((k) => k !== 'giant')
 
 const KEY = 'made-up-key-for-the-tests-0123456789'
 const real = (name: string) => readFileSync(path.join(import.meta.dirname, '../paint/real/culinary-arts', name))
@@ -19,7 +23,7 @@ const PLAN = real('plan.json').toString('utf8'), SAID = real('paint.txt').toStri
 /** everything a painter needs for all nine kinds, the way it is on a real island */
 const FILES = { 'plan.json': PLAN, 'paint.txt': SAID, 'guide.png': b64(GUIDE), 'drafts/stage-guide.png': b64(real('stage-guide.png')), ...Object.fromEntries(WAYS.map((way, i) => [`drafts/host/${way}.png`, b64(plainPng(80, 80, 100 + i))])) }
 /** how many pictures come back for one request of a kind */
-const MANY: Record<Kind, number> = { island: 1, game: 1, things: 64, moves: 9, host: 8, breathing: 9, busy: 25, face: 1, cover: 1, trophy: 16 }
+const MANY: Record<Kind, number> = { island: 1, giant: 1, game: 1, things: 64, moves: 9, host: 8, breathing: 9, busy: 25, face: 1, cover: 1, trophy: 16 }
 
 /** paints whatever the test says. it stands in for PixelLab, so no test ever goes online */
 interface Hand extends Painter { real: boolean; sent: (Order & { key: string })[]; next(o: Order, n: number): Promise<Came>; looks(s: Sent): Promise<Came | null> }
@@ -316,6 +320,48 @@ describe('the nine kinds', () => {
     expect([...new Set(job.pictures.map((p: Row) => p.part))].sort()).toEqual(['griddle', 'toaster'])
     expect(painter.sent.at(-1)!.body.item_descriptions).not.toContainEqual(expect.stringContaining('frying pan'))
     expect((await only(['griddle', 'toaster'])).body.error).toBe('same')
+  })
+
+  it('a thing that is big in the game comes as big as it is there, next to the sheet', async () => {
+    const thing = (id: string, name: string, w: number, h: number) => ({ id, name, kind: 'box', x: 50, y: 200, w, h }), scene = (...things: object[]) => JSON.stringify({ v: 2, floor: null, walls: [], things })
+    const { member, island, money } = await club('big', 1000), map = await island(member, { 'tool/stage.json': scene(thing('t1', 'toaster', 200, 160), thing('t2', 'griddle', 640, 300), thing('t3', 'frying pan', 20, 20)) })
+    painter.next = async (o) => {
+      if (o.route !== 'create-image-pixen') return { state: 'done', pictures: some(64) }
+      if (o.part === 'toaster/2') return { state: 'refused', say: 'Not that one.' }
+      const { width, height } = o.body.image_size as { width: number; height: number }
+      return { state: 'done', pictures: [plainPng(width, height, 77)] }
+    }
+    const first = (await paint(member, map, 'things')).body.job, job = await ready(member, first.id), of = (n: string) => job.pictures.filter((p: Row) => p.part === n).map((p: Row) => [p.w, p.h, !!p.whole])
+    expect(painter.sent.map((o) => o.part)).toEqual(['1', 'griddle/1', 'griddle/2', 'toaster/1', 'toaster/2'])
+    expect(new Set(painter.sent[0].body.item_descriptions as string[]).size).toBe(read(SAID).things.length - 2)
+    // the one that was painted at half its size is as big as the other one when it's here
+    expect([of('toaster'), of('griddle'), of('frying_pan').length > 0]).toEqual([[[200, 160, false]], [[640, 300, true], [640, 300, true]], true])
+    // what never got painted isn't paid, and the same button paints only that
+    expect([first.cost, job.cost, job.there, (await money()).used]).toEqual([19, 18, [4, 5], 18])
+    painter.sent.length = 0
+    painter.next = async () => ({ state: 'done', pictures: [plainPng(200, 160, 88)] })
+    const rest = await ready(member, (await paint(member, map, 'things')).body.job.id)
+    expect([rest.id, rest.cost, painter.sent.map((o) => o.part), rest.pictures.filter((p: Row) => p.part === 'toaster').length]).toEqual([job.id, 19, ['toaster/2'], 2])
+  })
+
+  it('somebody next to the host is painted out of his own words, and has his own tries', async () => {
+    const LINE = 'team captain: A tall girl with long red braids, a blue jersey with a white stripe, black shorts and white shoes. While waiting, she bounces a ball on the floor.\n'
+    const { member, island } = await club('folk', 1000), map = await island(member, { 'drafts/people.txt': LINE }, 1), who = (what: string, name = 'team-captain', wish = '') => member.ask('POST', `/api/maps/${map}/paint`, { what, who: name, wish })
+    painter.next = async (o, n) => ({ state: 'done', pictures: some(o.route === 'create-character-pro' ? 8 : 1, 60 + n), ...(o.part === 'style' && { person: 'p' }) })
+    const host = await ready(member, (await paint(member, map, 'host')).body.job.id), hers = await ready(member, (await who('host')).body.job.id)
+    expect([host.who, hers.who, hers.state, hers.pictures.length]).toEqual([undefined, 'team-captain', 'done', 8])
+    expect([String(painter.sent.at(-1)!.body.description).includes('long red braids'), painter.sent.filter((o) => String(o.body.description).includes('red braids')).length]).toEqual([true, 1])
+    // she breathes from her own pictures, and those have the names the ones of the host have
+    expect((await who('breathing')).body.error).toBe('words')
+    const sides = Object.fromEntries(WAYS.map((way, i) => [`drafts/team-captain/${way}.png`, b64(plainPng(80, 80, 180 + i))]))
+    expect((await save(member, map, sides)).status).toBe(200)
+    const air = (await who('breathing')).body.job, all = (await member.ask('GET', `/api/maps/${map}`)).body.map
+    expect(air.from['drafts/host/south.png'].sha).toBe(all.files['drafts/team-captain/south.png'].sha)
+    expect([(await who('host', 'nobody')).status, (await who('cover')).status, (await who('host', 'team-captain', 'taller')).body.error]).toEqual([404, 400, 'yes'])
+    // other words for her need another yes, and the host's are still fine
+    await save(member, map, { 'drafts/people.txt': LINE.replace('red braids', 'black braids') })
+    expect((await who('face')).body.error).toBe('changed')
+    expect((await paint(member, map, 'face')).status).toBe(200)
   })
 
   it('what Finish writes into the file of the drawing takes no yes away', async () => {

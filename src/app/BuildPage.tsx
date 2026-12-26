@@ -14,6 +14,7 @@ import { loadPast } from '../page/past.ts'
 import type { Stage } from '../page/stage.ts'
 import { Store, type Shelf } from '../page/store.ts'
 import { Over, plain } from '../ui/Say.tsx'
+import { FromWords } from './FromWords.tsx'
 import { fromHand } from './hand.ts'
 import type { IslandPage } from './island.ts'
 import { artOf, drawnOnGame } from './drawn.ts'
@@ -126,7 +127,7 @@ export function BuildPage(props: IslandPage) {
   }, [sha, desk])
 
   // a yes for the paint is one for exactly this drawing. the first change waits until he said that he wants it anyway, and whoever says yes himself doesn't need to know
-  const yes = map.reviews.find((r) => r.what === 'paint'), holds = !!yes && yes.answer === 'yes' && yes.still && !may.includes('answer') && !map.paintings.some((j) => j.what === 'island' && j.review === yes.id && j.state !== 'refused') && sessionStorage.getItem(KNOWS) !== yes.id
+  const yes = map.reviews.find((r) => r.what === 'paint' && !r.thing), holds = !!yes && yes.answer === 'yes' && yes.still && !may.includes('answer') && !map.paintings.some((j) => j.what === 'island' && j.review === yes.id && j.state !== 'refused') && sessionStorage.getItem(KNOWS) !== yes.id
   const [waits, setWaits] = useState<string | null>(null), [asks, setAsks] = useState(false), pressed = useRef(false)
   useEffect(() => {
     const see = (e: PointerEvent) => { pressed.current = e.type === 'pointerdown'; if (!pressed.current) setAsks(true) }, all = ['pointerdown', 'pointerup', 'pointercancel'] as const
@@ -176,7 +177,7 @@ export function BuildPage(props: IslandPage) {
   return (
     <div className="build">
       <style>{STYLE}</style>
-      <Safe back={() => desk?.hands.undo()}><Build desk={desk} yours={yours} may={builds} finished={painted(map.files)} idea={map.live !== null ? null : idea} says={says || words} heard={() => (says ? say('') : setDone([...done, sent!.id]))} own={[...own, ...drew]} keeps={(name, blocks) => void keepThing(name, blocks).then(setOwn)} here={start} over={signs} changed={changed} /></Safe>
+      <Safe back={() => desk?.hands.undo()}><Build desk={desk} yours={yours} may={builds} finished={painted(map.files)} idea={map.live !== null ? null : idea} says={says || words} heard={() => (says ? say('') : setDone([...done, sent!.id]))} own={[...own, ...drew]} keeps={(name, blocks) => void keepThing(name, blocks).then(setOwn)} here={start} over={signs} changed={changed} fromWords={(stage, text, say) => <FromWords map={map} may={may} stage={stage} text={text} say={say} />} /></Safe>
       {waits !== null && asks && (
         <Over comes title="A change takes its yes away." close={keepYes}>
           <div className="many"><button type="button" className="button" onClick={keepYes}>Keep the yes</button><button type="button" className="button" onClick={changeIt}>Change it</button></div>

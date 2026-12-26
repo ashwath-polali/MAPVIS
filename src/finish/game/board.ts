@@ -1,5 +1,7 @@
 import { H, W } from '../../paint/stage.ts'
+import { BUILDS, Dark } from './dark.ts'
 import { angleOf, area, around, areaOf, change, grouped, put, pulled, repeated, ropeOf, scaled, shift, snap, thingOf, turnedTo, twice, whatIs, type Guide, type Now, type Size } from './edit.ts'
+import { behind, isFar } from './far.ts'
 import { jobOf } from './jobs.ts'
 import { floorOf, hangs, HIGH, lookOf, offOf, pieces, squareAt, squaresOf, WIDE, wideOf, type Area, type Kept, type Thing } from './kept.ts'
 import { order, row } from './order.ts'
@@ -9,6 +11,8 @@ import { STEP } from './walk.ts'
 
 // the screen of a minigame on one canvas, and the hands on it: choosing, moving, pulling, drawing a box, and Thor walking when somebody tries it
 
+/** they hang over everything, also over the dark */
+const sign = (t: Thing) => t.kind === 'words' || t.kind === 'button'
 export type Tool = 'move' | 'box' | 'wall' | 'floor' | 'words' | 'line' | 'put'
 export type Told = {
   /** what's there while somebody still moves something, and once more when he lets go */
@@ -216,7 +220,7 @@ export class Board {
   }
   private pulls(id: string): 'all' | 'corners' | null {
     const t = thingOf(this.now, id)
-    return !t ? 'all' : t.kind === 'thor' || t.kind === 'words' || t.kind === 'button' || t.kind === 'rope' ? null : this.pic(t) ? 'corners' : 'all'
+    return !t ? 'all' : t.kind === 'thor' || t.kind === 'words' || t.kind === 'button' || t.kind === 'rope' || t.kind === 'light' ? null : this.pic(t) ? 'corners' : 'all'
   }
   /** the corner or the edge under a spot of the canvas. they lie outside, so there's always something left to grab in the middle */
   private handle(at: P): Grip | null {
@@ -237,7 +241,7 @@ export class Board {
     return null
   }
 
-  private turns(id: string) { const t = thingOf(this.now, id); return t ? !['thor', 'button', 'bar', 'rope'].includes(t.kind) : whatIs(id) === 'piece' }
+  private turns(id: string) { const t = thingOf(this.now, id); return t ? !['thor', 'button', 'bar', 'rope', 'light'].includes(t.kind) : whatIs(id) === 'piece' }
   private knob(a: Area): P { return { x: a.x + a.w / 2, y: a.y - 26 / this.zoom } }
   /** where the points of a line are, and a half one between two of them */
   private dots(t: Thing): (P & { i: number; fresh?: true })[] {
@@ -493,6 +497,7 @@ export class Board {
   private one(ctx: CanvasRenderingContext2D, t: Thing, time: number, moves = this.picked.includes(t.id)) {
     if (t.kind === 'thor') return this.thor(ctx, t.x, t.y, t.scale ?? 1)
     if (t.kind === 'rope') return this.rope(ctx, ropeOf(t), t)
+    if (t.kind === 'light') return this.bulb(ctx, t)
     if (t.kind === 'bar') return this.bar(ctx, t, jobOf(t, 'holds')?.start ?? 50)
     const turn = ((t.angle ?? 0) * Math.PI) / 180, p = this.pic(t), k = t.scale ?? 1, look = lookOf(t, this.art), m = p && t.move && moves ? this.pics.move(look!, t.move) : null, { w, h } = m ? { w: m.w * k, h: m.h * k } : this.size(t)
     // everything turns round its middle
@@ -527,6 +532,17 @@ export class Board {
     ctx.restore()
   }
 
+  private dark = new Dark()
+  /** a light without a picture is only there while somebody builds */
+  private bulb(ctx: CanvasRenderingContext2D, t: Thing) {
+    const x = Math.round(t.x), y = Math.round(t.y - t.h / 2)
+    for (const [fill, by] of [[DARK, 1], ['#ffe08a', 0]] as const) { ctx.fillStyle = fill; for (const [l, u, w, h] of [[-3, -3, 6, 6], [-1, -7, 2, 2], [-1, 5, 2, 2], [-7, -1, 2, 2], [5, -1, 2, 2]]) ctx.fillRect(x + l - by, y + u - by, w + 2 * by, h + 2 * by) }
+  }
+  /** how far the light of something goes, as long as it's chosen */
+  private reach(ctx: CanvasRenderingContext2D, t: Thing) {
+    ctx.save(); ctx.strokeStyle = GOLD; ctx.lineWidth = 1 / this.zoom; ctx.setLineDash([4 / this.zoom, 4 / this.zoom]); ctx.beginPath(); ctx.arc(t.x, t.y - this.size(t).h / 2, t.shines!, 0, 7); ctx.stroke(); ctx.restore()
+  }
+
   private rope(ctx: CanvasRenderingContext2D, p: [number, number][], t: Thing) {
     ctx.save()
     ctx.lineJoin = ctx.lineCap = 'round'
@@ -555,7 +571,12 @@ export class Board {
     const rows = order(r.kept.things).map((t) => t.id), level = (b: Body) => { const t = b.on ? b.on.t : b.t; return row(t) }
     const all = r.bodies.filter((b) => b.seen && !b.gone && !b.t.off).sort((a, b) => level(a) - level(b) || (level(a) === 1 ? (a.on ?? a).y - (b.on ?? b).y : 0) || Number(!!a.on) - Number(!!b.on) || rows.indexOf(a.t.id) - rows.indexOf(b.t.id))
     const hides = r.hidden
+    // something nobody can see goes on shining, the same as in the game
+    let day = !r.kept.dark
+    const night = () => { if (!day) this.dark.over(ctx, r.kept.dark!, Math.floor(this.cam) - 1, WIDE + 3, r.bodies.filter((b) => b.t.shines && !b.gone).map((b) => ({ x: b.x, y: b.y - b.z - b.h / 2, far: b.t.shines! }))); day = true }
     for (const b of all) {
+      if (b.t.kind === 'light') continue
+      if (sign(b.t)) night()
       const x = b.x + (b.shakes > r.time ? Math.sin(r.time * 70) * 3 : 0), y = b.y - b.z
       if (b.t.kind === 'rope') { this.rope(ctx, this.tied(r, b.t), b.t); continue }
       if (b.t.kind === 'bar') { this.bar(ctx, { ...b.t, x, y }, b.value); continue }
@@ -564,6 +585,7 @@ export class Board {
       if (b === r.hero) { ctx.globalAlpha = hides ? 0.55 : 1; this.thor(ctx, x, y, b.t.scale ?? 1, b.faces, r.rides ? 0 : b.walked, b.angle); ctx.globalAlpha = 1 }
       else this.one(ctx, { ...b.t, x, y, angle: b.angle }, time, true)
     }
+    night()
     ctx.imageSmoothingEnabled = true
     for (const b of all) if (b.say) this.bubble(ctx, b)
     ctx.font = '8px Deckhand, monospace'
@@ -608,7 +630,8 @@ export class Board {
     ctx.transform(zoom, 0, 0, zoom, left, this.y)
     ctx.imageSmoothingEnabled = false
     // a long place is the same one again and again, and every other one is turned over
-    for (let i = 0; i * W - off.x < long; i++) {
+    if (isFar(kept)) behind(ctx, this.back, kept, place, this.pics, long, round ? this.cam : Math.max(0, Math.min(long - WIDE, -this.x / zoom)))
+    else for (let i = 0; i * W - off.x < long; i++) {
       ctx.save()
       ctx.translate(i * W - off.x + (i % 2 ? W : 0), -off.y)
       if (i % 2) ctx.scale(-1, 1)
@@ -631,7 +654,10 @@ export class Board {
     ctx.imageSmoothingEnabled = false
     if (round) this.acts(ctx, round, time)
     else {
-      for (const t of this.order()) if (!t.off) { ctx.globalAlpha = t.later ? 0.4 : 1; this.one(ctx, t, time); ctx.globalAlpha = 1 }
+      const all = this.order().filter((t) => !t.off), lies = (t: Thing) => { ctx.globalAlpha = t.later ? 0.4 : 1; this.one(ctx, t, time); ctx.globalAlpha = 1 }, over = (t: Thing) => sign(t) || t.kind === 'light'
+      for (const t of all) if (!kept.dark || !over(t)) lies(t)
+      if (kept.dark) { this.dark.over(ctx, Math.min(BUILDS, kept.dark), 0, long, all.filter((t) => t.shines).map((t) => ({ x: t.x, y: t.y - this.size(t).h / 2, far: t.shines! }))); all.filter(over).forEach(lies) }
+      for (const t of all) if (t.shines && this.picked.includes(t.id)) this.reach(ctx, t)
       if (this.ghosts) { const had = new Set(kept.things.map((t) => t.id)); ctx.globalAlpha = 0.55; for (const t of order(this.ghosts.kept.things)) if (!had.has(t.id)) this.one(ctx, t, time); ctx.globalAlpha = 1 }
       if (this.brings && this.mouse && this.tool === 'put') { ctx.globalAlpha = 0.65; this.one(ctx, { ...this.brings, id: '', ...this.puts(this.mouse) } as Thing, time); ctx.globalAlpha = 1 }
     }

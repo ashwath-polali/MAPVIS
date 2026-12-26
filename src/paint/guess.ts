@@ -35,7 +35,8 @@ export function words(name: string, [x0, y0, x1, y1]: Look['box']): string[] {
 /** the big things of the idea first, then the biggest ones that somebody made. nobody looks at more than three */
 export function strange(at: Sight): Look[] {
   const big = at.big.flatMap((g) => g.is ?? []), rest = at.all.filter((s) => s.own && s.kind === 'model' && s.px > 700)
-  return [...new Set([...big, ...rest])].slice(0, 3)
+  // what's painted already looks like what it is
+  return [...new Set([...big, ...rest])].filter((s) => !s.bits.some((q) => q.part.painted)).slice(0, 3)
 }
 const same = (was: Saw | undefined, s: Look) => !!was && Math.abs(was.px - s.px) <= s.px * 0.05
 /** nobody else has looked at these yet */

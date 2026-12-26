@@ -2,6 +2,7 @@ import { SHADE, WARM } from '../blocks/draw/evening.ts'
 import { bright, type Time } from '../ui/bright.ts'
 import { sticksOut } from './early.ts'
 import { isLit, pose, takenOut, type Beat, type Mover } from './movers.ts'
+import { frameAt, type Film } from './plays.ts'
 import { Act, Application, Container, Graphics, ImageSource, Plates, Rectangle, Sprite, Texture, canStand, defaultCfg, floorNear, moving, wayTo, type Alive, type AliveJson, type MapSize, type MaskDoc, type Pt } from './engine/play.js'
 
 export type { Pt }
@@ -9,9 +10,9 @@ export type { Pt }
 const THOR = 16.2, CELL = { w: 72, h: 78, tall: 67 }, RUN = { first: 6, many: 8, long: 26 }, WAYS = ['1,0', '1,1', '0,1', '-1,1', '-1,0', '-1,-1', '0,-1', '1,-1']
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5, 6, 8], TEAL = [143, 220, 198], RED = [240, 149, 122]
 
-export type Guest = { id: string; pic: HTMLCanvasElement; person: boolean; x: number; y: number; does?: 'cheers' | 'dances' | 'jogs' | 'chats' }
+export type Guest = { id: string; pic: HTMLCanvasElement; person: boolean; x: number; y: number; does?: 'cheers' | 'dances' | 'jogs' | 'chats'; /** what it does all day */ film?: Film | null }
 /** how tall people are in the pictures of a game, which is what the size of a thing goes by */
-const IN_A_GAME = 67
+const IN_A_GAME = 67, /** how tall people are on an island that wants Thor 27 pixels tall. he's drawn smaller than they are, and that's how the game does it too */ PERSON = 27 * 0.77
 
 export const paper = (w: number, h: number) => Object.assign(document.createElement('canvas'), { width: w, height: h })
 const ink = (c: HTMLCanvasElement) => c.getContext('2d', { willReadFrequently: true })!
@@ -27,6 +28,22 @@ const texture = (c: HTMLCanvasElement | ImageBitmap) => {
   const t = new Texture({ source: new ImageSource({ resource: c }) })
   t.source.scaleMode = 'nearest'
   return t
+}
+type Visitor = Guest & { t: Texture; /** the pictures of its move, and the strip they're cut out of */ cells: Texture[]; strip?: Film['strip']; foot: number; scale: number; tall: number; act: InstanceType<typeof Act> | null; s: Sprite | null }
+/** which picture something that moves all day has right now. while it takes a break it's the still one */
+function films(v: Visitor, clock: number) {
+  const { film, s } = v
+  if (!s || s.destroyed || (!film && !v.strip)) return
+  if (film?.strip !== v.strip) {
+    s.texture = v.t
+    v.cells.forEach((c, i) => c.destroy(!i))
+    v.strip = film?.strip
+    const w = film ? film.strip.width / film.many : 0, source = film && texture(film.strip).source
+    v.cells = source ? Array.from({ length: film.many }, (_, i) => new Texture({ source, frame: new Rectangle(i * w, 0, w, film.strip.height) })) : []
+  }
+  const n = film ? frameAt(film, clock) : null
+  s.texture = n === null ? v.t : v.cells[n]
+  s.anchor.set(0.5, n === null ? v.foot : 1)
 }
 
 /** an island the way the game shows it: what moves moves, and Thor walks where somebody clicks */
@@ -72,7 +89,9 @@ export class Stage {
   private alive: Alive | null = null
   private extra = new Map<string, Alive>()
   private mask: { plane: Uint8Array; rows: number[] } | null = null
-  private visit: (Guest & { t: Texture; foot: number; scale: number; tall: number; act: InstanceType<typeof Act> | null; s: Sprite | null })[] = []
+  /** the pixels of everything that moves by itself. they aren't on the painting any more */
+  sways: Uint8Array | null = null
+  private visit: Visitor[] = []
   private clock = 0
   private folk: { id: string; t: Texture; x: number; y: number; scale: number; foot: number; tall: number }[] = []
   private bodies = new Map<string, Sprite>()
@@ -264,6 +283,7 @@ export class Stage {
     // what he walks behind is cut out of the picture too, and there it's gone as well
     const gone = cuts.length ? (bare?.gone.slice() ?? new Uint8Array(w * h)) : bare?.gone
     for (const { m } of cuts) for (let i = 0; i < m.rows.length; i += 3) gone!.fill(1, m.rows[i] * w + m.rows[i + 1], m.rows[i] * w + m.rows[i + 2] + 1)
+    this.sways = bare?.gone ?? null
     ink(c).putImageData(pic, 0, 0)
     this.swap(this.painting, texture(c))
     this.things.removeChild(this.hero)
@@ -347,11 +367,11 @@ export class Stage {
     const had = this.visit
     this.visit = of.map((g, i) => {
       const was = had.find((v) => v.id === g.id && v.pic === g.pic && v.does === g.does)
-      if (was) return Object.assign(was, { x: g.x, y: g.y })
-      const { foot, tall } = bodyOf(g.pic), scale = g.person ? THOR / tall : THOR / IN_A_GAME
-      return { ...g, t: texture(g.pic), foot, scale, tall: tall * scale, act: g.does ? new Act(g.does, i % 2 === 0) : null, s: null }
+      if (was) return Object.assign(was, { x: g.x, y: g.y, film: g.film })
+      const { foot, tall } = bodyOf(g.pic), scale = g.person ? PERSON / tall : PERSON / IN_A_GAME
+      return { ...g, t: texture(g.pic), cells: [], foot, scale, tall: tall * scale, act: g.does ? new Act(g.does, i % 2 === 0) : null, s: null }
     })
-    for (const v of had) if (!this.visit.includes(v)) { v.s?.destroy(); v.t.destroy(true) }
+    for (const v of had) if (!this.visit.includes(v)) { v.s?.destroy(); v.cells.forEach((c, i) => c.destroy(!i)); v.t.destroy(true) }
     this.seat()
   }
 
@@ -366,10 +386,11 @@ export class Stage {
   /** they cheer, dance, jog and chat in here too. there's only one picture of each, so somebody who dances only turns from one side to the other */
   private act(dt: number) {
     this.clock += dt
+    for (const v of this.visit) films(v, this.clock)
     for (const v of this.visit) {
       if (!v.act || !v.s || v.s.destroyed) continue
       const m = v.act.frame(dt, this.clock), up = m.beat === null ? m.up : Math.abs(Math.sin(m.beat * Math.PI * 2)) * 0.07
-      v.s.position.set(v.x + m.aside * THOR, v.y - up * THOR)
+      v.s.position.set(v.x + m.aside * PERSON, v.y - up * PERSON)
       v.s.scale.set(v.scale * (m.turn < 0 ? -1 : 1), v.scale * (m.low ? 0.96 : 1))
     }
   }
@@ -407,9 +428,11 @@ export class Stage {
   async add(name: string, json: AliveJson, sheet: Blob | null) {
     this.drop(name)
     if (!sheet) return
-    const a = await moving(json, sheet, true)
+    const a = await moving(json, sheet, !Object.keys(json.homes ?? {}).length)
     if (this.closed) return a.close()
     a.hang(this.things, this.plates, 27)
+    // leaves wait for the next gust of wind, and whoever just put them there wants to see some now
+    for (const of of json.loose ?? []) for (let i = 0; i < 9; i++) (a as unknown as { due: { wait: number; of: unknown }[] }).due.push({ wait: 0.15 + i * 0.3, of })
     this.extra.set(name, a)
     this.low.addChild(a.ground)
     this.high.addChild(a.air)
