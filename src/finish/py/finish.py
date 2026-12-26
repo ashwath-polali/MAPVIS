@@ -46,6 +46,34 @@ class Near(fit.Match):
 fit.Match = Near
 
 
+def beside(lv, a, b, away):
+    """how high most of the floor next to a line is, on the side that's away from the stairs"""
+    a, b, away = (np.asarray(v, float) for v in (a, b, away))
+    out, got = np.array([b[1] - a[1], a[0] - b[0]]) / (np.hypot(*(b - a)) or 1), []
+    out = -out if out @ (away - a) > 0 else out
+    for k in range(1, 10):
+        for r in range(2, 18):
+            x, y = np.floor(a + (b - a) * k / 10 + out * r + .5).astype(int)
+            if 0 <= y < lv.shape[0] and 0 <= x < lv.shape[1] and lv[y, x]:
+                got.append(int(lv[y, x]))
+                break
+    return max(got, key=got.count) if got else 0
+
+
+def ramp(lv, q):
+    """the same stairs the page lays over the floor, from the height at their top to the one at their bottom. gives back where they are"""
+    a, b, c, d = (np.asarray(v, float) for v in q)
+    low = beside(lv, d, c, a)
+    top = beside(lv, a, b, d) or low
+    if not top:
+        return np.zeros(lv.shape, bool)
+    yy, xx = np.mgrid[:lv.shape[0], :lv.shape[1]]
+    up, down = (np.abs((r[0] - p[0]) * (yy - p[1]) - (r[1] - p[1]) * (xx - p[0])) / (np.hypot(*(r - p)) or 1) for p, r in ((a, b), (d, c)))
+    on = fit.fill(q, lv.shape[::-1])
+    lv[on] = np.round(top + ((low or top) - top) * up / np.maximum(up + down, .001))[on]
+    return on
+
+
 class Steps(fit.Fit):
     """the same fit. it shows what it has after every step, and gives away what it knows, so a page that was closed goes on where it was"""
     ALL = ('standing', 'feet', 'ground', 'walkable', 'occluders')
@@ -180,9 +208,60 @@ class Steps(fit.Fit):
                 f['level'] = ends[0] if len(ends) == 1 else fit.RAMP.get((ends[0], ends[-1]), ends[0] + 10)
 
     def walkable(self):
+        """the page gets the floor of the painting without a single stroke and puts them on top itself, a wall over the end of some stairs took everything behind them away before.
+        python does the same after that, so it knows where he gets and what hides him"""
         self.keep('walkable')
+        fix, many, self.page = self.fix, (len(self.say), len(self.note)), None
+        # a stroke with its own height is only in the plans from the workshop, and the page can't lay it
+        high, walk = ([s for s in fix.get('walk', []) if ('level' in s) == on] for on in (True, False))
+        self.fix = {**fix, 'walk': high, 'block': []}
+        self.even()
         super().walkable()
-        self.tell('floor', self.levels.tobytes(), json.dumps(fit.whole(self.spots)))
+        found = self.levels
+        if walk or fix.get('block') or fix.get('own'):
+            self.page = self.over(found, walk, fix.get('block', []), fix.get('own', {}))
+            del self.say[many[0]:], self.note[many[1]:]
+            super().walkable()
+        self.fix = fix
+        self.tell('floor', found.tobytes(), json.dumps(fit.whole(self.spots)))
+
+    def over(self, found, walk, block, own):
+        """the floor with the stairs somebody pulled himself, then what he brushed, then his walls"""
+        lv = found.copy()
+        for q in own.values():
+            ramp(lv, q)
+        on = self.brushed(walk) & (lv == 0)
+        if on.any():
+            _, (yy, xx) = ndimage.distance_transform_edt(lv == 0, return_indices=True)
+            lv[on] = np.maximum(lv[yy[on], xx[on]], 40)
+        lv[self.brushed(block)] = 0
+        lv = fit.tidy_levels(lv)
+        # the engine only knows stairs with one height, the one in the middle
+        return np.where(lv % 20, lv // 20 * 20 + 10, lv).astype(np.uint8)
+
+    def brushed(self, strokes):
+        on = np.zeros(self.size[::-1], bool)
+        for s in strokes:
+            if 'box' in s:
+                x0, y0, x1, y1 = (max(0, round(v)) for v in s['box'])
+                on[y0:y1 + 1, x0:x1 + 1] = True
+            else:
+                on |= fit.shape(s, self.size)
+        return on
+
+    def even(self):
+        """every floor has the height it got at first, whatever walked over it since"""
+        for f in self.floors:
+            f['level'] = f.setdefault('at', f['level'])
+
+    def flights(self, lv, shut):
+        """with strokes the floor is ready already"""
+        return super().flights(lv, shut) if self.page is None else self.page.copy()
+
+    def stand(self, want, start):
+        """with walls all around the start there's no room for a spot, so it stays where it was drawn"""
+        super().stand(want, start)
+        self.spots.update({k: (round(self.spots[k][0]), round(self.spots[k][1])) for k in want})
 
     def steps(self):
         """the corners of the stairs on the painting: top left, top right, bottom right and bottom left. somebody can pull them somewhere else"""

@@ -207,10 +207,10 @@ export function made(s: Seen): string {
 const tallSaid = (s: Seen) => (!s.bits.some((q) => q.part.shape) || s.many > 1 || LIES.includes(s.kind) || /\b(giant|huge|big|tall|taller|tiny|small|little|high|enormous|gigantic|mini)\b| as | than /.test(s.name) ? '' : s.tall >= 11 ? ' taller than a tree' : s.tall >= 6.5 ? ' as tall as a house' : s.tall < 1.3 && s.own ? ' small enough to carry' : '')
 
 const VERB = /^(stand|lie|hang|grow|run|rise|turn|swing|slide|ring|press|drop|fall|spring|catch|climb|jump|walk|drive|lead)$/
-/** if the words say that thing. the last word of a name is enough, so "the pot" stands for "copper pot". in "two boxes stand" there is no stand */
+/** if the words say that thing. the last word of a name is enough, so "the pot" stands for "copper pot" and "the sand" for "wet-sand". in "two boxes stand" there is no stand */
 export function says(text: string, name: string): boolean {
   // a pot as big as a house is no house
-  const all = text.toLowerCase().replace(/\bas (?:big|large|huge|tall|high|long|wide) as (?:(?:an?|the|two|three|our|my) )?[a-z]+/g, ' ').replace(/[.!?,;:]+/g, ' . ').split(/[^\p{L}\p{N}'’.]+/u).filter(Boolean), last = stem(head(name)), before = front(name).split(' ').at(-2)
+  const all = text.toLowerCase().replace(/\bas (?:big|large|huge|tall|high|long|wide) as (?:(?:an?|the|two|three|our|my) )?[a-z]+/g, ' ').replace(/[.!?,;:]+/g, ' . ').split(/[^\p{L}\p{N}'’.]+/u).filter(Boolean), last = stem(head(name).split(/[-_]/).filter(Boolean).at(-1) ?? ''), before = front(name).split(' ').at(-2)
   if (!VERB.test(last)) return all.some((w) => stem(w) === last)
   return all.some((w, i) => stem(w) === last && (all[i - 1] === before || /^(a|an|the|its|their|one|two|three|four|five|small|big|high|tall|long|wide)$/.test(all[i - 1] ?? '') || /^([.]|with|of|for|full|made|that|where)$/.test(all[i + 1] ?? '')))
 }

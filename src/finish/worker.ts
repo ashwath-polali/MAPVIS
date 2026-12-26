@@ -127,7 +127,8 @@ function files(found: Found, t: number) {
   const out = `/islands/islands/${name}/map`, spec = `${FACTORY}/islands/${name}/spec.json`
   make(spec, out)
   lay(out)
-  for (const s of check(spec)) if (/^\s*FAULT/.test(s)) found.say.push(s.replace(/^\s*FAULT\s*/, ''))
+  // something he brushed over completely has no pixels of its own any more, and nobody misses it
+  for (const s of check(spec)) if (/^\s*FAULT/.test(s) && !/occluder \d+ has no pixels/.test(s)) found.say.push(s.replace(/^\s*FAULT\s*/, ''))
   tell({ is: 'map', files: collect(out), places: py.FS.readFile(`${FACTORY}/islands/${name}/places.json`, { encoding: 'utf8' }), found, ms: performance.now() - t })
 }
 

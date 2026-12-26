@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { alike, plugged, swept, floorFrom, joined, ramp, smoother } from '../../src/finish/floors.ts'
+import { alike, plugged, swept, floorFrom, joined, ramp, smoother, whole } from '../../src/finish/floors.ts'
 import { floorOf } from '../../src/finish/wrong.ts'
 import { beats, boxOf, isLit, pose, rowsOf, sideBy, takenOut, type Mover } from '../../src/finish/movers.ts'
 
@@ -24,6 +24,20 @@ it('stairs somebody pulled go from one floor to the other, and Thor walks up', (
   expect(floorOf(l, W, H, [50, 70]).gets(50, 20)).toBe(true)
   // nothing to go to
   expect(ramp(new Uint8Array(W * H), W, H, [[40, 28], [60, 28], [60, 52], [40, 52]])).toBe(false)
+})
+it('a wall over the foot of some stairs only takes what is under it, his own stairs lead up again, and the next time nothing moves', () => {
+  const found = floor([10, 10, 110, 30, 60], [10, 50, 110, 80, 40]), none = new Uint8Array(W * H), wall = new Uint8Array(W * H), up = (l: Uint8Array) => floorOf(l, W, H, [50, 70]).gets(50, 20)
+  ramp(found, W, H, [[20, 28], [40, 28], [40, 52], [20, 52]])
+  for (let y = 46; y < 60; y++) wall.fill(1, y * W + 15, y * W + 45)
+  const was = found.slice(), over = { drawn: null, paint: null, stairs: {}, walk: none, block: wall, start: { x: 50, y: 70 } }, shut = whole(found, W, H, over).levels
+  expect(up(found)).toBe(true)
+  expect(up(shut)).toBe(false)
+  expect(shut).toEqual(was.map((v, p) => (wall[p] ? 0 : v)))
+  const own = { ...over, stairs: { 'by hand 1': [[70, 28], [90, 28], [90, 52], [70, 52]] as [number, number][] } }, open = whole(found, W, H, own)
+  expect(up(open.levels)).toBe(true)
+  expect(Object.keys(open.ramped)).toEqual(['by hand 1'])
+  expect(whole(found, W, H, own).levels).toEqual(open.levels)
+  expect(found).toEqual(was)
 })
 it('a tooth in the edge goes, and a hole closes unless something stands there', () => {
   const l = floor([10, 10, 60, 60, 40], [60, 34, 72, 36, 40])

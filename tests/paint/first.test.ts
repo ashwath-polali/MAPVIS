@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { bare, firstIsland, firstPerson, firstWords, missing, question, seen, sentence } from '../../src/paint/first.ts'
+import { bare, firstIsland, firstPerson, firstWords, missing, question, says, seen, sentence } from '../../src/paint/first.ts'
 import { body, read } from '../../src/paint/words.ts'
 import type { Plan } from '../../src/blocks/plan.ts'
 
@@ -79,5 +79,14 @@ describe('the first words', () => {
     expect(who('a tall baker')).toBe('A tall baker.')
     expect([who('a tall baker', false), who('  '), firstPerson(null)]).toEqual(['', '', ''])
     expect(firstIsland(plan({ kind: 'model', name: '好', at: [0, 0], parts: [{ box: [-1, -1, 0, 1, 1, 2] }] }))).toContain('A high green island')
+  })
+})
+
+describe('a name with a hyphen', () => {
+  it('counts as said when its last word is there', () => {
+    expect(says('Wet-sand runs along the water.', 'wet-sand')).toBe(true)
+    expect(says('At the bottom is wet sand.', 'wet-sand')).toBe(true)
+    expect(says('A white wave rolls in.', 'big_wave')).toBe(true)
+    expect(says('There is only dry grass.', 'wet-sand')).toBe(false)
   })
 })
