@@ -46,6 +46,34 @@ class Near(fit.Match):
 fit.Match = Near
 
 
+def beside(lv, a, b, away):
+    """how high most of the floor next to a line is, on the side that's away from the stairs"""
+    a, b, away = (np.asarray(v, float) for v in (a, b, away))
+    out, got = np.array([b[1] - a[1], a[0] - b[0]]) / (np.hypot(*(b - a)) or 1), []
+    out = -out if out @ (away - a) > 0 else out
+    for k in range(1, 10):
+        for r in range(2, 18):
+            x, y = np.floor(a + (b - a) * k / 10 + out * r + .5).astype(int)
+            if 0 <= y < lv.shape[0] and 0 <= x < lv.shape[1] and lv[y, x]:
+                got.append(int(lv[y, x]))
+                break
+    return max(got, key=got.count) if got else 0
+
+
+def ramp(lv, q):
+    """the same stairs the page lays over the floor, from the height at their top to the one at their bottom. gives back where they are"""
+    a, b, c, d = (np.asarray(v, float) for v in q)
+    low = beside(lv, d, c, a)
+    top = beside(lv, a, b, d) or low
+    if not top:
+        return np.zeros(lv.shape, bool)
+    yy, xx = np.mgrid[:lv.shape[0], :lv.shape[1]]
+    up, down = (np.abs((r[0] - p[0]) * (yy - p[1]) - (r[1] - p[1]) * (xx - p[0])) / (np.hypot(*(r - p)) or 1) for p, r in ((a, b), (d, c)))
+    on = fit.fill(q, lv.shape[::-1])
+    lv[on] = np.round(top + ((low or top) - top) * up / np.maximum(up + down, .001))[on]
+    return on
+
+
 class Steps(fit.Fit):
     """the same fit. it shows what it has after every step, and gives away what it knows, so a page that was closed goes on where it was"""
     ALL = ('standing', 'feet', 'ground', 'walkable', 'occluders')
@@ -180,9 +208,36 @@ class Steps(fit.Fit):
                 f['level'] = ends[0] if len(ends) == 1 else fit.RAMP.get((ends[0], ends[-1]), ends[0] + 10)
 
     def walkable(self):
+        """the page gets the floor of the painting without a single stroke, and puts them on top itself. python only needs them to know where he gets and what hides him.
+        a wall over the end of some stairs took everything behind them away before"""
         self.keep('walkable')
+        fix, many = self.fix, (len(self.say), len(self.note))
+        self.pulled, self.walls = None, None
+        if any(fix.get(k) for k in ('walk', 'block', 'own')):
+            self.fix = {k: v for k, v in fix.items() if k not in ('walk', 'block', 'own')}
+            self.even()
+            super().walkable()
+            found, self.fix = self.levels, fix
+            del self.say[many[0]:], self.note[many[1]:]
+            self.walls = np.any([fit.shape(s, self.size) for s in fix.get('block', [])], 0) if fix.get('block') else np.zeros(found.shape, bool)
+            over = found.copy()
+            self.pulled = np.any([ramp(over, q) for q in fix.get('own', {}).values()], 0) & ~self.walls if fix.get('own') else None
+            self.high_ = over
+        self.even()
         super().walkable()
-        self.tell('floor', self.levels.tobytes(), json.dumps(fit.whole(self.spots)))
+        self.tell('floor', (self.levels if self.walls is None else found).tobytes(), json.dumps(fit.whole(self.spots)))
+
+    def even(self):
+        """every floor has the height it got at first, whatever walked over it since"""
+        for f in self.floors:
+            f['level'] = f.setdefault('at', f['level'])
+
+    def flights(self, lv, shut):
+        """and the stairs somebody pulled himself, so python knows that he gets up there"""
+        lv = super().flights(lv, shut)
+        if self.pulled is not None:
+            lv[self.pulled] = self.high_[self.pulled]
+        return lv
 
     def steps(self):
         """the corners of the stairs on the painting: top left, top right, bottom right and bottom left. somebody can pull them somewhere else"""
