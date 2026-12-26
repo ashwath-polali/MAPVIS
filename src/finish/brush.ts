@@ -86,7 +86,10 @@ export function patches(of: Uint8Array, w: number, h: number): Patch[] {
       size++
       for (const q of [x ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) if (q >= 0 && q < w * h && of[q] === kind && !seen[q]) { seen[q] = 1; line.push(q) }
     }
-    if (size > 12) out.push({ size, patch: [GROUNDS[kind - 1], ...fewer(biggestOutline(one, w, h), 1.2).flat()] })
+    if (size <= 12) continue
+    // a strip one pixel wide has no corners left, and the game doesn't take a patch with fewer than three
+    const outline = fewer(biggestOutline(one, w, h), 1.2)
+    if (outline.length > 2) out.push({ size, patch: [GROUNDS[kind - 1], ...outline.flat()] })
   }
   return out.sort((a, b) => a.size - b.size).map((q) => q.patch)
 }

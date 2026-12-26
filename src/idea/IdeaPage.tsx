@@ -1,7 +1,7 @@
 import { backOrOn, Frame, Line, Panel, Undos, useKeys } from '../ui/pro.tsx'
 import { ON_IDEA } from '../page/shortcuts.ts'
 import { Form } from './Form.tsx'
-import { Readback } from './Readback.tsx'
+import { Told } from './Told.tsx'
 import './pro.css'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { IslandPage } from '../app/island.ts'
@@ -107,7 +107,7 @@ export function IdeaPage(page: IslandPage) {
       {example && <button type="button" className="button another" onClick={another}>Another example</button>}
     </div></div>
     <Panel right className="idea-side" title={mine ? 'The idea' : 'Your idea'}>
-      {idea && where && <Read {...page} undos={builds && <Undos undo={!!steps.current.undo.length && (() => jump('undo'))} redo={!!steps.current.redo.length && (() => jump('redo'))} />} idea={idea} school={school} to={builds ? to : undefined} form={builds ? <Form idea={idea} put={put} school={school} look={setWhere} live={!!mine} /> : <Readback idea={idea} school={school} edit={undefined} />} />}
+      {idea && where && <Read {...page} undos={builds && <Undos undo={!!steps.current.undo.length && (() => jump('undo'))} redo={!!steps.current.redo.length && (() => jump('redo'))} />} idea={idea} school={school} to={builds ? to : undefined} form={builds ? <Form idea={idea} put={put} school={school} look={setWhere} live={!!mine} /> : <Told idea={idea} school={school} live={!!mine} />} />}
     </Panel>
     <Line left={wrong ? <span className="p-alarm">{wrong}</span> : <span />} help={keys} />
     {keysBox}

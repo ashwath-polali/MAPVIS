@@ -4,7 +4,7 @@ import type { Ask, Row } from './db.ts'
 import { apart } from './bring.ts'
 import { few } from './few.ts'
 import { oceanOf } from './maps.ts'
-import { bring, fits, GAMES, OURS, rightName, withoutGames, type Sheet } from './names.ts'
+import { bring, fits, GAMES, HIS, OURS, rightName, withoutGames, type Sheet } from './names.ts'
 import { broken, line, No } from './no.ts'
 import { placed, publish } from './publish.ts'
 import { keep, same, store } from './save.ts'
@@ -119,7 +119,8 @@ export async function island(site: Site, g: Game, slug: string, b: Row): Promise
   return site.db.tx(async (t) => {
     const now = (await mine(t, g, slug, true))!, had = await t.one("select max(rev) rev from versions where map_id = $1 and why = 'live'", [now.id])
     if (Object.keys(withoutGames(now.files)).length && (now.live === null || now.rev > had!.rev)) throw new No(409, 'newer', `${now.title} has something new in MAPVIS that isn't in the game yet.`)
-    const sheet: Sheet = { ...only(now.files, OURS), ...files, 'map/map.json': [page.sha, page.body.length] }
+    // the game doesn't know the drawing somebody made in here, so that one stays, and what he said about the ground stays when the game says nothing about it
+    const his = now.files['plan.json'], sheet: Sheet = { ...only(now.files, HIS), ...files, ...(his && { 'plan.json': his }), 'map/map.json': [page.sha, page.body.length] }
     fits(sheet)
     // the repo asks again when it didn't hear the answer, and that isn't another version
     if (now.live !== null && same(sheet, now.files) && isDeepStrictEqual(JSON.parse(JSON.stringify(spots)), now.spots)) return { version: now.live as number }

@@ -22,7 +22,8 @@ export function news({ id, may, spot, reviews }: Of): Yes | null {
 /** it's in the game, and nothing about it has changed since. works is the server's word for that. one that nobody ever asked about came out of the game itself */
 export function rests({ live, works, reviews }: { live: number | null; works?: boolean; reviews: { what: string; answer: string | null; still: boolean }[] }): boolean {
   const last = reviews.find((r) => r.what === 'game')
-  return live !== null && (last ? last.answer === 'yes' && last.still : !works)
+  // the game may have changed a little thing on it after the yes, and then that yes was about an older one
+  return live !== null && (works === false || (last ? last.answer === 'yes' && last.still : !works))
 }
 
 /** he has seen this one now */

@@ -38,7 +38,8 @@ export function hasCode({ slug, spot }: { slug: string; spot: string | null }): 
 /** somebody can play it in the game right now. one that got its yes in here still needs its code for that */
 export function useInTheGame(map: IslandPage['map']): boolean | undefined {
   const code = useCode(map)
-  return rests(map) && (map.reviews.some((r) => r.what === 'game') ? code : true)
+  // the list of its games only ever comes out of the game itself
+  return rests(map) && (map.reviews.some((r) => r.what === 'game') && !map.files['games.json'] ? code : true)
 }
 
 /** undefined as long as nobody knows */

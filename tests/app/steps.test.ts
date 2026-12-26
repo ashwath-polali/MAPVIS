@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PAGES } from '../../src/app/island.ts'
+import { stepsOf } from '../../src/app/opened.ts'
 import { howFar, nextOne, SIDES, sideOf, stepOf } from '../../src/app/steps.ts'
 
 const step = (id: string) => SIDES.flatMap((s) => s.steps).find((s) => s.id === id)!
@@ -8,6 +9,14 @@ describe('the two sides of an island', () => {
   it('every page is in exactly one step, so no address leads nowhere', () => {
     for (const [page] of PAGES) expect(SIDES.flatMap((s) => s.steps).filter((s) => s.pages.includes(page)), page).toHaveLength(1)
     expect([sideOf('spots').name, stepOf('spots').id, stepOf('finish').id, sideOf('code').name]).toEqual(['Island', 'floor', 'floor', 'Minigame'])
+  })
+  it('a finished island only shows an idea and a drawing it has', () => {
+    const steps = (...names: string[]) => stepsOf({ files: Object.fromEntries(names.map((n) => [n, { sha: n, url: n }])) } as never, SIDES[0]).map((q) => q.id)
+    expect(steps()).toEqual(['idea', 'build', 'paint', 'floor', 'ocean'])
+    expect(steps('map/scene.png')).toEqual(['paint', 'floor', 'ocean'])
+    expect(steps('map/scene.png', 'plan.json')).toEqual(['build', 'paint', 'floor', 'ocean'])
+    expect(steps('map/scene.png', 'idea.json')).toEqual(['idea', 'paint', 'floor', 'ocean'])
+    expect(steps('map/scene.png', 'idea.json', 'plan.json')).toEqual(['idea', 'build', 'paint', 'floor', 'ocean'])
   })
   it('a step is done, somebody is at it, or it is new', () => {
     const line = (page: 'build' | 'spots' | 'finish', there: boolean, soon = false) => ({ page, there, soon })

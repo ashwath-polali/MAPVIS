@@ -70,6 +70,24 @@ describe('an island out of the repo', () => {
     expect((await r.send('/in-golf', { ...files, 'pictures/host.png': plainPng(16, 16, 90) }, { title: 'Golf' })).body).toEqual({ version: 5 })
   })
 
+  it('keeps the drawing and the ground somebody made in MAPVIS when the game brings a newer one', async () => {
+    const r = await repo('drawn'), files = island(), plan = { blocks: [{ kind: 'land', shape: [[0, 0], [8, 0], [8, 8]] }] }, island_ = { extras: { patches: [['sand', 1, 1, 9, 1, 9, 9]] } }
+    await r.send('/drawn-golf', files, { title: 'Golf' })
+    const id = await idOf('drawn-golf'), rev = (await r.owner.ask('GET', `/api/maps/${id}`)).body.map.rev
+    expect((await r.owner.ask('POST', `/api/maps/${id}/save`, { base: rev, files: { 'plan.json': JSON.stringify(plan), 'island.json': JSON.stringify(island_), 'idea.json': '{"about":"Golf"}' } })).status).toBe(200)
+    await putIn(r.owner, id)
+    expect((await r.send('/drawn-golf', { ...files, 'pictures/host.png': plainPng(16, 16, 90) }, { title: 'Golf' })).body).toEqual({ version: 6 })
+    const { map } = (await r.owner.ask('GET', `/api/maps/${id}`)).body, had = async (n: string) => JSON.parse((await w.site.files.get(`maps/${id}/${map.files[n].sha}`))!.toString('utf8'))
+    expect(map).toMatchObject({ live: 6, works: false })
+    expect([await had('plan.json'), await had('island.json'), await had('idea.json')]).toEqual([plan, island_, { about: 'Golf' }])
+    // the factory may still have an older drawing, and what the game says about its ground is what counts
+    const wood = { extras: { ground: 'wood' } }
+    expect((await r.send('/drawn-golf', { ...files, 'plan.json': Buffer.from('{"blocks":[]}'), 'island.json': Buffer.from(JSON.stringify(wood)) }, { title: 'Golf' })).body).toEqual({ version: 7 })
+    const now = (await r.owner.ask('GET', `/api/maps/${id}`)).body.map
+    expect(now.files['plan.json'].sha).toBe(map.files['plan.json'].sha)
+    expect(JSON.parse((await w.site.files.get(`maps/${id}/${now.files['island.json'].sha}`))!.toString('utf8'))).toEqual(wood)
+  })
+
   it('never goes over something new in MAPVIS, and a member\'s island in the works never comes out', async () => {
     const r = await repo('newer'), files = island()
     await r.send('/newer-golf', files, { title: 'Golf' })

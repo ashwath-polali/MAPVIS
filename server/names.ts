@@ -19,6 +19,8 @@ export const GAMES = /^(games\.json$|code\/|games\/)/
 export const withoutGames = (sheet: Sheet): Sheet => Object.fromEntries(Object.entries(sheet).filter(([n]) => !GAMES.test(n)))
 /** what stays in mapvis when a map gets copied into the repo or into the game. idea.json says who told somebody a fact */
 export const OURS = /^(small\.|guide\.|idea\.|drafts\/|tool\/|things\/|games\.json$|code\/|games\/)/
+/** what a map keeps when the game brings a newer one of it. the game never says anything about its drawing, and not always something about its ground */
+export const HIS = new RegExp(`${OURS.source}|^(plan|island)\\.json$`)
 
 export const ending = (name: string) => name.slice(name.lastIndexOf('.') + 1)
 

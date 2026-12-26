@@ -40,6 +40,17 @@ describe('where a painting is', () => {
     expect(where(now({ had: true, jobs: [job()], notes: { kept: { island: 'j1' } } }))).toBe('kept')
   })
 
+  it("somebody who only looks sees what's in the game, and not a try from the way there", () => {
+    expect(where(now({ had: true, jobs: [job()], review: yes, asked }))).toBe('here')
+    expect(where(now({ had: true, looks: true, jobs: [job()], review: yes, asked }))).toBe('had')
+    expect(where(now({ had: true, looks: true, drawn: false, review: yes, asked }))).toBe('had')
+    expect(where(now({ had: true, looks: true, words: undefined }))).toBe('loads')
+    // and with all of them put aside there's only the one in the game
+    expect(where(now({ had: true, jobs: [job()], notes: { aside: ['j1'] }, review: yes, asked }))).toBe('had')
+    // nothing painted yet is still nothing
+    expect(where(now({ looks: true, drawn: false }))).toBe('empty')
+  })
+
   it('a yes is only good for the words and the drawing that got it', () => {
     const other = WORDS.replace('waterfall', 'tower')
     expect(where(now({ review: yes, asked, words: other }))).toBe('words')

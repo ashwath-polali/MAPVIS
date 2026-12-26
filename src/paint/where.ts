@@ -27,6 +27,8 @@ export interface Now {
   /** somebody made it here without the painter, so an old question about its words has nothing to do with it */
   free?: boolean
   review?: Review; asked?: Asked; jobs: Job[]; notes: Notes
+  /** somebody only looks, so there's nothing to choose or to pay */
+  looks?: boolean
   /** somebody writes down what should be different */
   wishes: boolean
   /** how many more moves the yes is good for. they don't take anything away from its big paintings */
@@ -67,8 +69,11 @@ const pictureOf = (j: Job) => Object.entries(j.from).find(([n]) => n.startsWith(
 export function where(n: Now): At {
   const { kind, job, tries } = next(n), { notes, review } = n, kept = notes.kept?.[kind], held = n.jobs.find((j) => j.id === kept)
   if (n.words === undefined) return 'loads'
-  // a copy of an island has all its pictures, and none of the paintings they came from
-  if (n.had && (!job || job.state === 'refused' || (n.free && notes.aside?.includes(job.id))) && !held && !n.wishes && (n.free || (!job && !covered(n, kind, n.part)))) return 'had'
+  // a try from the way there isn't what's in the game
+  if (n.had && n.looks) return 'had'
+  // a copy of an island has all its pictures, and none of the paintings they came from. the ones somebody put aside don't count either
+  const aside = !!job && !!notes.aside?.includes(job.id)
+  if (n.had && (!job || job.state === 'refused' || aside) && !held && !n.wishes && (n.free || aside || (!job && !covered(n, kind, n.part)))) return 'had'
   if ((kind === 'island' || kind === 'moves') && !n.drawn) return 'empty'
   if (job?.state === 'painting' || job?.state === 'lost') return job.state
   // somebody who breathes to six sides and not to the other two is no use. one cover of two is enough

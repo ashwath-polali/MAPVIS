@@ -41,4 +41,7 @@ it('is done when it lies in the game the way it is, and not while somebody still
   expect(rests({ live: 2, reviews: [said] })).toBe(true)
   expect(rests({ live: 2, reviews: [{ ...said, still: false }] })).toBe(false)
   expect(rests({ live: 2, reviews: [{ ...said, answer: null }, said] })).toBe(false)
+  // the game changed a little thing on it after the yes, and there's no draft
+  expect(rests({ live: 2, works: false, reviews: [{ ...said, still: false }] })).toBe(true)
+  expect(rests({ live: 2, works: true, reviews: [{ ...said, still: false }] })).toBe(false)
 })

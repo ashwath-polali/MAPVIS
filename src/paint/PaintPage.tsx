@@ -220,7 +220,8 @@ export function PaintPage(props: IslandPage) {
     addEventListener('keydown', key, true)
     return () => removeEventListener('keydown', key, true)
   }, [])
-  const scene = painted(map.files), brought = scene && !map.files['drafts/island.png']
+  // it came in finished, it's a copy of one, or somebody only looks at it. then its painting is the one of the game, whatever else was tried on the way
+  const scene = painted(map.files), brought = scene && (!map.files['drafts/island.png'] || !builds || (!notes_.kept?.island && !live.paintings.some((j) => j.what === 'island' && !notes_.aside?.includes(j.id))))
 
   // ---- the drawing ----
   const pic = useMemo<Drawn | null>(() => { try { return plan?.blocks.length ? drawn(plan) : null } catch { return null } }, [plan])
@@ -350,7 +351,7 @@ export function PaintPage(props: IslandPage) {
   const thingsOf = (x: Tab) => readIn(x.year).things, had = (x: Tab) => (scene || isFree(x)) && anew !== keyOf(x) && x.part !== 'MOVES' && !x.kinds.some((k) => notes.kept?.[inYear(k, x.year)]) && (x.part === 'ISLAND' ? brought : (x.part === 'TROPHY' && !!gift) || !!smallOf(x, files, thingsOf(x)) && (x.part !== 'THINGS' || thingsOf(x).every((y) => art.includes(y.name))))
   // what should be different next time. it's kept with the map, because a yes can take a day
   const mine_ = t.kinds.map((k) => slot(k)).find((k) => notes.wish?.[k] !== undefined), wish = draft && t.kinds.includes(draft.kind) ? draft.text : mine_ ? notes.wish![mine_]! : null
-  const whole: Now = { words: text === undefined ? text : words, part: t.part, kinds: t.kinds, plan: plans.now, stage: map.files[inYear(GUIDE, t.year)]?.sha, drawn: !!plan?.blocks.length, group: !!map.group, had: had(t), free: !brought && isFree(t), review, asked: asked && person ? { ...asked, words: asHost(asked.words, asked.people, person) } : asked, jobs: live.paintings.filter((j) => !PERSON.includes(j.what) || (j.who ?? '') === person), notes, wishes: wish !== null }, base = forYear(whole, t.year)
+  const whole: Now = { words: text === undefined ? text : words, part: t.part, kinds: t.kinds, plan: plans.now, stage: map.files[inYear(GUIDE, t.year)]?.sha, drawn: !!plan?.blocks.length, group: !!map.group, had: had(t), looks: !builds, free: !brought && isFree(t), review, asked: asked && person ? { ...asked, words: asHost(asked.words, asked.people, person) } : asked, jobs: live.paintings.filter((j) => !PERSON.includes(j.what) || (j.who ?? '') === person), notes, wishes: wish !== null }, base = forYear(whole, t.year)
   /** the same questions about another card */
   const card = (x: Tab): Now => forYear({ ...whole, part: x.part, kinds: x.kinds, stage: map.files[inYear(GUIDE, x.year)]?.sha, had: had(x), free: !brought && isFree(x), wishes: x.kinds.some((k) => notes.wish?.[inYear(k, x.year)] !== undefined) }, x.year)
   /** the same questions about one move of one thing. it stands on any yes, and that one is good for a few of them */
@@ -811,6 +812,8 @@ export function PaintPage(props: IslandPage) {
   /** nothing gets paid before somebody said yes to the price, in a box that isn't where the button was */
   const pay = (say: string, price: number, act: () => Promise<unknown>) => setSure({ say, price, act })
   const stateOf = (x: Tab): string => { const all = x.part === 'MOVES' ? Object.values(movesAt) : [text === undefined ? '' : where(card(x))]; return all.some((a) => a === 'here' || a === 'some') ? 'painted' : all.includes('painting') ? 'painting' : x.part === 'MOVES' ? (all.includes('kept') ? 'chosen' : map.live !== null ? 'in the code' : 'not yet') : had(x) || all.includes('kept') ? 'chosen' : all.includes('asked') ? 'asked' : 'not yet' }
+  /** nobody looks for something on a finished island that it never had */
+  const lacking = (x: Tab) => !builds && scene && x.part !== 'ISLAND' && ['not yet', 'asked'].includes(stateOf(x))
   // the button in the bar only ever goes to the next page. what this page does is down here, with the paintings it uses up on it
   const goes: { say: string; act: () => void; off?: boolean; uses?: number } | null = !builds ? null
     : at === 'empty' ? (moving ? { say: 'Things', act: () => to(TABS.findIndex((x) => x.part === 'THINGS')) } : { say: 'Build it', act: () => go('build') })
@@ -917,12 +920,12 @@ export function PaintPage(props: IslandPage) {
       <style>{css}</style>
       <Panel className="shots" title="Pictures">
         <div role="listbox" aria-label="Pictures">
-          {TABS.map((x, i) => inCode(x) ? null : <Fragment key={keyOf(x)}>{headOver(TABS, i) && <h4 className="of-year" role="presentation">{headOver(TABS, i)}</h4>}<Shot className={`pict${i !== tab && stateOf(x) === 'painted' ? ' fresh' : ''}`} on={i === tab} name={x.name.split(',')[0]} go={() => to(i)} data-keys={i < 9 ? `${i + 1}` : undefined} data-tip={x.name} data-side="right" pic={<Small tab={x} n={i + 1} files={map.files} things={thingsOf(x)} gift={x.part === 'TROPHY' && had(x) ? gift : ''} done={x.part !== 'MOVES' || (all.moves.length > 0 && !lacks(x))} />}><i className={`is-${stateOf(x).replace(/ /g, '-')}`}>{stateOf(x)}</i></Shot></Fragment>)}
+          {TABS.map((x, i) => inCode(x) || lacking(x) ? null : <Fragment key={keyOf(x)}>{headOver(TABS, i) && <h4 className="of-year" role="presentation">{headOver(TABS, i)}</h4>}<Shot className={`pict${i !== tab && stateOf(x) === 'painted' ? ' fresh' : ''}`} on={i === tab} name={x.name.split(',')[0]} go={() => to(i)} data-keys={i < 9 ? `${i + 1}` : undefined} data-tip={x.name} data-side="right" pic={<Small tab={x} n={i + 1} files={map.files} things={thingsOf(x)} gift={x.part === 'TROPHY' && had(x) ? gift : ''} done={x.part !== 'MOVES' || (all.moves.length > 0 && !lacks(x))} />}><i className={`is-${stateOf(x).replace(/ /g, '-')}`}>{stateOf(x)}</i></Shot></Fragment>)}
         </div>
       </Panel>
       <div className="p-view" ref={near.view}>
       <div className="p-near" style={near.style}>
-      {cutting && cuts ? <div className="sea"><img src="/look/sea.webp" alt="" /><div className="tray wide"><Cutout from={sources[cutting.from] ?? sources[0]} near={cutting.near} closer={closer_} take={cut} /></div></div> : checks === 'full' && pic && plan ? <Check mine={pic.pic} plan={plan} spots={spots.rows} lit={atSpot} over={setAtSpot} /> : at === 'empty' && kind === 'island' ? <Check /> : kind === 'game' && !picture_ && ['words', 'no', 'asked', 'ready'].includes(at) && !now ? <Place key={me} map={map} file={file} year={t.year} lit={q?.name ? [q.name] : []} open={toGame} />
+      {cutting && cuts ? <div className="sea"><img src="/look/sea.webp" alt="" /><div className="tray wide"><Cutout from={sources[cutting.from] ?? sources[0]} near={cutting.near} closer={closer_} take={cut} /></div></div> : checks === 'full' && pic && plan ? <Check mine={pic.pic} plan={plan} spots={spots.rows} lit={atSpot} over={setAtSpot} /> : at === 'empty' && kind === 'island' && builds ? <Check /> : kind === 'game' && !picture_ && ['words', 'no', 'asked', 'ready'].includes(at) && !now ? <Place key={me} map={map} file={file} year={t.year} lit={q?.name ? [q.name] : []} open={toGame} />
         : kind === 'things' && !!game && (nameless || (q && !q.loose)) && ['words', 'no', 'asked', 'ready'].includes(at) && !now ? <Place key={me} map={map} file={file} year={t.year} lit={q === unknown ? nameless?.ids : lacks_.find((n) => q?.id === `look ${n.name}`)?.ids} open={toGame} />
         : flat ? <Isle shown={shown} choose={lost_ && !q ? tie : point} came={setCame} wide={(at === 'here' || at === 'kept' || at === 'had' || (at === 'painting' && !!piece)) && wish === null} low={!!tip} near={stop ?? (fly && !trial && kind === 'island' ? { name: fly.name, ask: '', box: fly.box } : undefined)} frame={one ?? (at === 'painting' && was ? piece?.box : stop?.square ? stop.box : undefined)} pick={clicked} spots={kind === 'island' && builds && !brought && !writing && !q && !trial && !lost_ ? spots.rows : []} lit={atSpot} overSpot={setAtSpot} pins={heard && review!.answer !== 'yes' && kind === 'island' ? review!.notes.filter((n) => n.on === 'blocks' && !n.done) : []} />
         : <div className="sea"><img src="/look/sea.webp" alt="" /><div className={`tray${(at === 'here' || at === 'kept' || at === 'had') && wish === null ? ' wide' : ''}`}>{moving ? (watched ? <Watch key={watched.id} job={watched} pics={tryPics} made={made} no={stuck} toggle={toggle} /> : <Movers who={movers} moves={all.moves} states={movesAt} files={map.files} now={move?.key ?? about} choose={choose} />) : <Shelf key={person} kind={kind} job={layered(at === 'painting' ? job : showJob)} files={files} pick={picked} choose={(n, part = '') => showJob && setPick({ ...pick, [`${showJob.id} ${part}`]: n })} things={all.things} gift={gift} give={builds ? give : undefined} island={tray} open={at === 'here' || at === 'kept' ? big : ''} setOpen={setBig} />}</div></div>}
@@ -930,7 +933,7 @@ export function PaintPage(props: IslandPage) {
       {tip_ && <h2 className="full near">{tip_}</h2>}
       {cutting && cuts && <h2 className="full near">Drag it until it looks good.</h2>}
       {checks === 'full' && <h2 className="full">Is yours as full as this one?</h2>}
-      {at === 'empty' && kind === 'island' && <h2 className="full near">Your blocks turn into this.</h2>}
+      {at === 'empty' && kind === 'island' && builds && <h2 className="full near">Your blocks turn into this.</h2>}
       {stop && wish === null && at !== 'painting' && all_ && <h2 className="full near">{typeof spot === 'number' && <span className="pips">{stops.map((s, i) => <s key={s.name} className={i < spot ? 'done' : i === spot ? 'now' : ''} />)}</span>}{nothing ? 'Nothing changed. Is it right like this?' : stop.ask}</h2>}
       </div>
       <Panel right className="goes-in" title={t.name} foot={cutting && cuts ? <div className="buys">

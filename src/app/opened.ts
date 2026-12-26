@@ -6,8 +6,8 @@ import type { MapData, PageName } from './island.ts'
 import { Keeper } from './keeper.ts'
 import { SIDES, sideOf, type Side, type Step } from './steps.ts'
 
-/** one that was finished before there was a MAPVIS has no idea and no drawing in here, and two empty pages only make people wonder */
-export const has = ({ files }: MapData, page: PageName) => !(page === 'idea' || page === 'build') || !files['map/scene.png'] || !!(files['plan.json'] ?? files['idea.json'])
+/** one that was finished before there was a MAPVIS has no idea or no drawing in here, and an empty page only makes people wonder */
+export const has = ({ files }: MapData, page: PageName) => !(page === 'idea' || page === 'build') || !files['map/scene.png'] || !!files[page === 'idea' ? 'idea.json' : 'plan.json']
 
 const LAST = 'mapvis.where'
 export const where = (): Record<string, PageName> => {
