@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { mapvis, type Nope, type Card, type FileInfo, type Group, type Home, type Lighthouse, type Place } from '../../server/client.ts'
 import { Ocean, type Lies, type Sight } from '../ui/Ocean.tsx'
 import { picture } from '../ui/sea.ts'
-import { knowsHow, useHint } from '../ui/hint.ts'
+import { useHint } from '../ui/hint.ts'
 import { Top } from '../ui/Page.tsx'
 import { Btn } from '../ui/pro.tsx'
 import { Over, useDo, Wrong } from '../ui/Say.tsx'
@@ -120,7 +120,7 @@ export function GroupPage({ id, home, again, see }: { id: string; home: Home; ag
     }
     const got = await act.run(() => mapvis.makeMap({ title: now!.name, group: id, spot: now!.id }))
     if (!got) return void load()
-    go(`/map/${got.map.slug}/${knowsHow('first') ? 'idea' : 'build'}`)
+    go(`/map/${got.map.slug}/idea`)
     void again()
   }
   // whoever started an island before he was in here can bring it along, and doesn't have to start over

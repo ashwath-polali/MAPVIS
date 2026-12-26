@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { mapvis } from '../../server/client.ts'
 import { write } from '../blocks/file.ts'
 import { Pic } from '../page/Pic.tsx'
-import { knowsHow } from '../ui/hint.ts'
 import { Field, Over, useDo, Wrong } from '../ui/Say.tsx'
 import { BEGINS } from './begins.ts'
 import { go } from './way.tsx'
@@ -18,7 +17,7 @@ export function NewMap({ group, ocean, folder, close, again }: { group: string |
       return map.slug
     })
     if (!slug) return
-    go(`/map/${slug}/${ocean && knowsHow('first') ? 'idea' : 'build'}`)
+    go(`/map/${slug}/${ocean ? 'idea' : 'build'}`)
     void again?.()
   }
   return (

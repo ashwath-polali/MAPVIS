@@ -540,10 +540,13 @@ export function PaintPage(props: IslandPage) {
   const sayYes = () => run('yes', async () => { await mapvis.answer(review!.id, 'yes', '', 1); await look() })
   const paints = async () => {
     // the rest of a painting is the same request again, with what somebody wished for the first time
-    const { job: j } = move ? await mapvis.paintMove(map.id, move.key, wish?.trim()) : await mapvis.paint(map.id, kind, at === 'some' ? job!.wish : wish?.trim(), only, t.year, person)
+    const r = await (move ? mapvis.paintMove(map.id, move.key, wish?.trim()) : mapvis.paint(map.id, kind, at === 'some' ? job!.wish : wish?.trim(), only, t.year, person)).catch(slow)
     setCloser(null)
-    goes_(j)
+    if (r) goes_(r.job)
+    else { setWish(null); await look() }
   }
+  /** the painter can take longer than a page waits. it goes on without the page, and what it made comes by itself */
+  const slow = (e: unknown) => { if (e instanceof Nope && !e.status) return null; throw e }
   const goes_ = (j: Job) => {
     setWish(null)
     setOld(undefined)
@@ -970,7 +973,7 @@ export function PaintPage(props: IslandPage) {
           </>
         )}
       </Panel>
-      <Line left={<span role="status">{say || (kind === 'island' && panel ? 'Click a thing to change its words' : '')}</span>} middle={money && <Used part={1 - money.left / Math.max(1, money.most)}>{`${Math.floor(money.left)} paintings left`}</Used>} right={<Zoom now={near.now} by={near.by} all={near.all} name={kind === 'island' ? 'Whole map' : 'Whole picture'} time={time} />} help={keys} />
+      <Line left={<span role="status">{say || (kind === 'island' && panel ? 'Click a thing to change its words' : '')}</span>} middle={money && <Used part={1 - money.left / Math.max(1, money.most)}>{`${Math.floor(money.left)} left`}</Used>} right={<Zoom now={near.now} by={near.by} all={near.all} name={kind === 'island' ? 'Whole map' : 'Whole picture'} time={time} />} help={keys} />
       {guess && pic && <Guess all={guess} pic={pic} said={(name, saw) => note({ seen: { ...notes.seen, [name]: saw } })} close={() => setGuess(null)} />}
       {sure && <Ask title={`${sure.say}?`} close={() => setSure(null)}>
         <p className="pays-say">{`Costs ${sure.price}.`}{map.pretend ? ' This is a test, so nothing gets paid.' : money ? ` Then ${Math.max(0, Math.floor(money.left - sure.price))} are left.` : ''}</p>

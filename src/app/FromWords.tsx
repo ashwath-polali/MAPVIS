@@ -82,8 +82,9 @@ export function FromWords({ map, may, stage, text, say }: { map: IslandPage['map
   const paint = () => run(async () => {
     // whoever says yes in the group says it with the same click
     if (!free) { const { review: r } = await mapvis.askGiant(map.id, words); if (!r.answer) await mapvis.answer(r.id, 'yes', '', 1) }
-    const { job } = await mapvis.paintGiant(map.id, words, Math.max(0, ...tries.map((j) => j.round ?? 1)) + 1)
-    setLive((l) => ({ ...l, paintings: [...l.paintings.filter((x) => x.id !== job.id), job] }))
+    // the painter can take longer than a page waits. it goes on without the page, and the picture comes by itself
+    const came = await mapvis.paintGiant(map.id, words, Math.max(0, ...tries.map((j) => j.round ?? 1)) + 1).catch((e) => { if (e instanceof Nope && !e.status) return null; throw e })
+    if (came) setLive((l) => ({ ...l, paintings: [...l.paintings.filter((x) => x.id !== came.job.id), came.job] }))
     await look()
   })
   const put = (j: Job, url: string) => run(async () => {
