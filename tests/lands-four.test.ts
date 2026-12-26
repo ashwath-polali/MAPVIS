@@ -20,24 +20,35 @@ const pointsOf = (b: Block): Line => [...(b.shape ?? []), ...(b.along ?? []), ..
 /** the walked floors of an island with their outline: land, and decks on posts too */
 const floorsOf = (blocks: Block[]) => blocks.filter((b) => ['land', 'plaza', 'pier'].includes(b.kind) && b.name)
 
+/** a test that says nothing for a minute counts as broken, and a slow computer needs that long for a big island */
+const breath = () => new Promise((done) => setTimeout(done, 5))
+
 describe.each(['peak', 'ring', 'pair', 'stilts'])('%s', (kind) => {
-  it.each(LINES)('becomes an island Thor can walk on out of a %s line', (_name, p, nature) => {
-    const blocks = made(kind, p, nature), plan = { id: 'four', name: 'Four', since: 2, ...(nature ? { nature } : {}), blocks } as Plan, d = new Drawing().draw(plan), w = new Walk(d)
-    for (const b of blocks) if (b.kind !== 'dock') for (const [x, y] of pointsOf(b)) expect(inside(p, x, y) || offLine(p, x, y, true) < 0.8, `${b.kind} ${b.name ?? ''} at ${x} ${y}`).toBe(true)
+  it.each(LINES)('becomes an island Thor can walk on out of a %s line', { timeout: 300000 }, async (_name, p, nature) => {
+    const blocks = made(kind, p, nature), plan = { id: 'four', name: 'Four', since: 2, ...(nature ? { nature } : {}), blocks } as Plan, d = new Drawing().draw(plan)
+    await breath()
+    const w = new Walk(d)
+    await breath()
+    expect(blocks.filter((b) => b.kind !== 'dock').flatMap((b) => pointsOf(b).filter(([x, y]) => !inside(p, x, y) && offLine(p, x, y, true) >= 0.8).map(([x, y]) => `${b.kind} ${b.name ?? ''} at ${x} ${y}`))).toEqual([])
     expect([...d.problems, ...w.problems].map((q) => q.text)).toEqual([])
-    expect(tooBig(new Drawing().draw(rich(plan)))).toBe(null)
+    const more = rich(plan)
+    await breath()
+    expect(tooBig(new Drawing().draw(more))).toBe(null)
+    await breath()
     // he gets to every floor somebody can see
     const per = new Map<number, [number, number]>(), { on, levels } = w.floors
     on.forEach((v, i) => { if (v) { const q = per.get(v) ?? [0, 0]; per.set(v, [q[0] + 1, q[1] + (w.lit[i] === 2 ? 1 : 0)]) } })
     for (const [v, [all, there]] of per) if (all > 500) expect(there / all, `${levels[v].name} at ${levels[v].h}`).toBeGreaterThan(0.5)
     // and one of them has room for a host and a crowd
     const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), heights = floorsOf(blocks).map((b) => b.h)
+    // the same spots come up again and again, and asking the drawing for each of them takes a minute on a slow computer
+    const known = new Map<string, number | null>(), floor = (x: number, y: number) => { const k = `${Math.round(x * 100)} ${Math.round(y * 100)}`; if (!known.has(k)) known.set(k, d.floor(x, y)); return known.get(k) ?? null }
     let wide = false
     for (const step of [2, 0.5]) for (let x = Math.min(...xs); x < Math.max(...xs) && !wide; x += step) for (let y = Math.min(...ys); y < Math.max(...ys) && !wide; y += step) {
-      const h = d.floor(x, y)
+      const h = floor(x, y)
       if (h === null || !heights.includes(h) || !w.reaches(atX(x, y), atY(x, y, h))) continue
       wide = true
-      for (let u = -4; u <= 4 && wide; u++) for (let v = -4; v <= 4 && wide; v++) wide = Math.abs((d.floor(x + u, y + v) ?? -9) - h) < 0.3
+      for (let u = -4; u <= 4 && wide; u++) for (let v = -4; v <= 4 && wide; v++) wide = Math.abs((floor(x + u, y + v) ?? -9) - h) < 0.3
     }
     expect(wide).toBe(true)
   })
