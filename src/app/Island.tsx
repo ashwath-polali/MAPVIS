@@ -158,7 +158,7 @@ function Draft({ keeper, other, alarm, open }: { keeper: Keeper; other: string; 
   return (
     <>
       <span className="p-saved saved" role="status">{says}</span>
-      <span className="p-draft"><Btn quiet tip="Everything it was before" go={history}>History</Btn>{builds && keeper.backs && <Btn quiet tip={`Back to version ${map.live}`} go={() => (map.works || keeper.waiting ? setSure(true) : void keeper.throwAway())}>Throw <span className="wide">the draft </span>away</Btn>}</span>
+      <span className="p-draft"><Btn quiet tip="Everything it was before" go={history}>History</Btn>{builds && keeper.backs && <Btn quiet tip={`Back to version ${map.live}`} go={() => (map.works || keeper.waiting ? setSure(true) : void keeper.throwAway())}>Throw&nbsp;<span className="wide">the&nbsp;draft&nbsp;</span>away</Btn>}</span>
       {sure && (
         <Over title="Throw the draft away?" close={() => setSure(false)} onSubmit={async () => { if (await run(async () => { await keeper.throwAway(); return true })) setSure(false) }}>
           <p>Then it's version {map.live} again. The draft stays in the history.</p>

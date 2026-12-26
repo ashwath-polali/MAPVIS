@@ -19,7 +19,8 @@ type Small = { name: string; title: string; what: string; lines: number; first?:
 const GAMES = SMALL as Small[], NUMBERS = ['no', 'one', 'two', 'three', 'four']
 /** the file that says which small game his folder starts with. play.py gets it together with the name of the island */
 export const START = 'tool/start.json'
-const ZIP = 'https://github.com/BLHS-CS-Club/BLHS-Island-Explorer/releases/download/download/cs-club-islands.zip'
+/** VS Code clones it with this, and asks where it goes */
+const CLONE = 'vscode://vscode.git/clone?url=https%3A%2F%2Fgithub.com%2FBLHS-CS-Club%2FBLHS-Island-Explorer'
 /** what a file is about: the first sentence at its top */
 const about = (f: File) => /^\s*(?:"""|''')\s*([\s\S]*?)(?:"""|'''|\n\n)/.exec(f.text)?.[1].replace(/\s+/g, ' ').trim() ?? ''
 
@@ -135,7 +136,7 @@ function Begin({ code, open, vs, ...props }: IslandPage & { code: Code | null; o
             <div className="cp-own">{code.files.map((f) => <button key={f.name} type="button" className="cp-more" onClick={() => open({ file: f.name })}><b>{f.name}</b><span>{f.name === 'island.py' ? 'Who is on the island and what everybody says' : about(f) || 'The game'}</span></button>)}<Btn gold go={() => vs(`${code.folder}/${code.files[0].name}`)}>Open in VS Code</Btn></div></section>
           : <section><header><h1>Get your folder</h1><p className="cp-dim">You write the code in VS Code on your computer. It takes three steps, and only once.</p></header>
             <ol className="cp-steps">
-              <Do nth={1} done={!!now} title="Get the islands folder"><p>Download it, unzip it and open it in VS Code.</p><div><a className="p-btn" href={ZIP} download>Download</a><Btn quiet go={() => setAsks(true)}>{now ? 'I moved it' : 'I have it'}</Btn></div></Do>
+              <Do nth={1} done={!!now} title="Get the islands folder"><p>VS Code asks where to put it. Open it when it's there. Your computer needs Git for this.</p><div><a className="p-btn" href={CLONE}>Get it with VS Code</a><Btn quiet go={() => setAsks(true)}>{now ? 'I moved it' : 'I have it'}</Btn></div></Do>
               <Do nth={2} done={has} title="Say it's your computer"><p>Type this into the terminal of VS Code. A page of MAPVIS opens, and one click is enough.</p><Types line=".\play connect" /></Do>
               <Do nth={3} done={false} title={`Get the folder for ${map.title}`}>{said ? <p>{said}</p> : <p>Type this into the same terminal. The game opens your island right away.</p>}{said ? <div><Btn go={() => props.go('idea')}>Go to Idea</Btn></div> : <Types line={`new ${map.slug}`} />}</Do>
             </ol></section>}
@@ -177,9 +178,9 @@ function Folder({ close, done }: { close: () => void; done: () => void }) {
   return (
     <Box title="Where's the islands folder?" close={close}>
       <form className="cp-folder" onSubmit={(e) => { e.preventDefault(); if (!good) return; setComputer({ islands: folderIn(at) }); done() }}>
-        <p>That's the folder with the code of every island, and you get it when you <a href={ZIP} download>download it</a> and unzip it.</p>
+        <p>That's the folder with the code of every island, and <a href={CLONE}>VS Code gets it</a> from GitHub.</p>
         <p>Open it, copy the line on top of the window and paste it here.</p>
-        <input className="p-field" autoFocus spellCheck={false} value={at} placeholder="C:\Users\maya\blhs-islands" aria-label="The islands folder" onChange={(e) => setAt(e.target.value)} />
+        <input className="p-field" autoFocus spellCheck={false} value={at} placeholder="C:\Users\maya\BLHS-Island-Explorer" aria-label="The islands folder" onChange={(e) => setAt(e.target.value)} />
         <div className="p-yesno"><Btn go={close}>Not now</Btn><button type="submit" className="p-btn go" disabled={!good}>Open VS Code</button></div>
       </form>
     </Box>
