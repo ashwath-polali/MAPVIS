@@ -61,30 +61,6 @@ export function joined(py: Uint8Array, own: Uint8Array, w: number, h: number, fi
   return out
 }
 
-/** the height of the floor that's the nearest to a spot */
-export function near(levels: Uint8Array, w: number, h: number, x: number, y: number): number {
-  for (let r = 1; r < 60; r++)
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) {
-      const a = Math.round(x + dx * r), b = Math.round(y + dy * r)
-      if (a >= 0 && b >= 0 && a < w && b < h && levels[b * w + a]) return levels[b * w + a]
-    }
-  return 40
-}
-
-/** what lies on top of the floor that python found in the painting: what Thor walks on in Build, the stairs somebody pulled himself, and what he painted */
-export interface Over { drawn: { levels: Uint8Array; whose: Uint16Array; names: { kind: string }[]; feet: Uint8Array } | null; paint: ArrayLike<number> | null; stairs: Record<string, Corners>; walk: Uint8Array; block: Uint8Array; start: { x: number; y: number } | null }
-
-/** all of it together, and what somebody painted has the last word. found is what's in the painting without a single stroke, or a wall on some stairs takes everything behind them
- *  away for good. bare is how it is under the stairs he pulled, and ramped are the ones that lead somewhere */
-export function whole(found: Uint8Array, w: number, h: number, { drawn, paint, stairs, walk, block, start }: Over): { levels: Uint8Array; bare: Uint8Array; ramped: Record<string, Corners> } {
-  const out = drawn ? joined(found, drawn.levels, w, h, paint?.length === w * h * 4 ? alike(paint, found, w, drawn) : undefined) : found.slice(), ramped: Record<string, Corners> = {}
-  if (drawn) for (let p = 0; p < out.length; p++) if (drawn.feet[p]) out[p] = 0
-  const bare = out.slice()
-  for (const [n, q] of Object.entries(stairs)) if (ramp(out, w, h, q)) ramped[n] = q
-  for (let p = 0; p < out.length; p++) { if (block[p]) out[p] = 0; else if (walk[p] && !out[p]) out[p] = near(out, w, h, p % w, Math.floor(p / w)) }
-  return { levels: swept(plugged(out, w, h, drawn, block), w, h, start, walk), bare, ramped }
-}
-
 /** the level that most of the floor next to a line has, on the side somebody walks up from */
 function beside(levels: Uint8Array, w: number, h: number, a: number[], b: number[], away: number[]): number {
   const many = new Map<number, number>(), far = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / far, ny = (a[0] - b[0]) / far, side = nx * (away[0] - a[0]) + ny * (away[1] - a[1]) > 0 ? -1 : 1
