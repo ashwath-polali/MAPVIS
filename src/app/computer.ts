@@ -33,7 +33,7 @@ export const openGame = (island: string, year?: number) => void window.open(LOCA
 /** he said himself where the folder is, so he can say something else too. MAPVIS on a laptop finds it without asking */
 export const typedIn = () => !!computer().islands && computer().islands !== told.islands
 /** a folder somebody copied out of the address line of a window: C:\Users\maya\blhs-islands. "Copy as path" puts quotes around it, and whoever stands in the folder of one island means the big one around it */
-export const folderIn = (said: string) => said.trim().replace(/^"|"$/g, '').replace(/\\/g, '/').replace(/\/(?:islands|practice|games)\/[^/]+(?:\/.*)?$/, '').replace(/\/+$/, '')
+export const folderIn = (said: string) => said.trim().replace(/^"|"$/g, '').replace(/\\/g, '/').replace(/\/(?:islands|template|games)\/[^/]+(?:\/.*)?$/, '').replace(/\/+$/, '')
 export const isFolder = (said: string) => /^(?:[A-Za-z]:\/|\/)\S/.test(folderIn(said))
 /** opens a file of the islands folder in VS Code, at one line of it */
 export const inCode = (path: string, line?: number) => `vscode://file/${encodeURI(`${computer().islands}/${path}`.replace(/^\//, ''))}${line ? `:${line}` : ''}`

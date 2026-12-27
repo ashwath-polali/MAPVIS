@@ -51,3 +51,12 @@ it('the map a page opens with comes along with home, and only the first one who 
   await mapvis.map('kites')
   expect(asked).toHaveLength(2)
 })
+
+it('when Vercel wants to check the browser the page opens again, but not in a circle', async () => {
+  const reload = vi.fn(), had = new Map<string, string>()
+  vi.stubGlobal('location', { reload }); vi.stubGlobal('sessionStorage', { getItem: (k: string) => had.get(k) ?? null, setItem: (k: string, v: string) => had.set(k, v) })
+  vi.stubGlobal('fetch', async () => new Response('<html>', { status: 403, headers: { 'x-vercel-mitigated': 'challenge' } }))
+  // it counts like no internet, so nothing that isn't saved gets lost
+  for (let i = 0; i < 3; i++) await expect(mapvis.home()).rejects.toMatchObject({ status: 0, code: 'offline' })
+  expect(reload).toHaveBeenCalledTimes(1)
+})

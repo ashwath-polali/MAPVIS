@@ -27,13 +27,13 @@ const forTheGame = (spots: Spot[]) => spots.map(({ rect, poly, ...s }) => {
 /** all islands the game has right now */
 const inGame = async (): Promise<Row[] | undefined> => (await json(ofGame('grapes/islands.json')))?.islands
 
-/** where the code of an island is: on the branch somebody handed in, or in the game already. play.py calls the folder like the place on the ocean and MAPVIS calls the map like its title,
+/** where the code of an island is: on the branch somebody handed in, on main after a yes, or in the game already. play.py calls the folder like the place on the ocean and MAPVIS calls the map like its title,
  * so AP Literature is in ap-lit, and its island.json says which map it has */
 export async function codeOf({ slug, spot }: { slug: string; spot?: string | null }): Promise<{ at: string; said: Row; folder: string } | null> {
   const there = (await inGame())?.find((i) => i.island.map === slug || i.folder === slug)
   const folders: string[] = there ? [there.folder] : [...new Set([slug, ...(spot ? [spot, `${spot}-island`] : [])])]
   const all = await Promise.all(folders.map(async (folder) => {
-    for (const at of [HERE ? `/code/${folder}/` : `${CLUB}${folder}/practice/${folder}/`, there && ofGame(`grapes/${folder}/`)]) {
+    for (const at of [HERE ? `/code/${folder}/` : `${CLUB}${folder}/islands/${folder}/`, there ? ofGame(`grapes/${folder}/`) : !HERE && `${CLUB}main/islands/${folder}/`]) {
       const said = at && await json(`${at}island.json`)
       if (said && (there || (said.map ?? folder) === slug)) return { at: new URL(at, location.href).href, said, folder }
     }

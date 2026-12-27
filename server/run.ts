@@ -65,12 +65,12 @@ const web = createServer((req, res) => {
   const way = wayOf(req), code = /^\/code\/([a-z0-9-]+)\/((?:art\/|pictures\/)?[\w-]+\.(?:py|json|txt|png|webp))$/.exec(way)
   if (/^\/api(\/|$)/.test(way)) return void answer(req, res)
   // nobody handed in this one yet, and that's nothing to complain about in the console
-  if (way.startsWith('/code/')) return code ? give(req, res, islands && path.join(islands, 'practice'), `/${code[1]}/${code[2]}`, code[2] === 'island.json' ? 204 : 404) : void res.writeHead(404).end()
+  if (way.startsWith('/code/')) return code ? give(req, res, islands && path.join(islands, 'islands'), `/${code[1]}/${code[2]}`, code[2] === 'island.json' ? 204 : 404) : void res.writeHead(404).end()
   if (way.startsWith('/game/')) return give(req, res, game, way.slice(5))
   // where the islands folder is on this computer and what's in it, so nobody has to type that in for Open in VS Code
   if (way === '/computer.json') {
     const all = (f: string) => { try { return readdirSync(path.join(islands!, f)).map((n) => `${f}/${n}`) } catch { return [] } }
-    return void res.writeHead(200, { 'Content-Type': KIND.json, 'Cache-Control': 'no-store' }).end(JSON.stringify(islands ? { islands: islands.replace(/\\/g, '/'), has: [...all('islands'), ...all('practice'), ...all('games')] } : {}))
+    return void res.writeHead(200, { 'Content-Type': KIND.json, 'Cache-Control': 'no-store' }).end(JSON.stringify(islands ? { islands: islands.replace(/\\/g, '/'), has: [...all('islands'), ...all('games')] } : {}))
   }
   give(req, res, pages, way)
 })

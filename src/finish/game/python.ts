@@ -1,4 +1,4 @@
-// the python the page makes: what's there, where it is, how big, and what it does. it has to look like somebody in the club typed it, so it's the lines of practice/ and examples/ and no others.
+// the python the page makes: what's there, where it is, how big, and what it does. it has to look like somebody in the club typed it, so it's the lines of the starter and examples/ and no others.
 // Play it does the same in playing.ts, and what's different there is a mistake. nothing in here knows a browser
 import { nameFor } from '../names.ts'
 import type { Stage } from '../../paint/stage.ts'

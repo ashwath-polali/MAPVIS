@@ -30,7 +30,7 @@ async function get({ map, file }: Of): Promise<Code | null> {
   // a game somebody put into files of its own
   const more = [...new Set(files.flatMap((f) => [...f.text.matchAll(/^from (\w+) import/gm)].map((m) => `${m[1]}.py`)))].filter((n) => !['grape.py', 'vine.py', 'minigame.py', 'random.py', 'math.py', 'game.py', 'island.py'].includes(n))
   files.push(...(await Promise.all(more.slice(0, 8).map(load))).filter((f): f is File => !!f?.text && !/^\s*</.test(f.text)))
-  return files.length ? { files, folder: `practice/${at.folder}`, done: false } : null
+  return files.length ? { files, folder: `islands/${at.folder}`, done: false } : null
 }
 
 /** what somebody writes changes all the time, so that one gets asked for again when it's older than a few seconds */

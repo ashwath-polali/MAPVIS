@@ -40,6 +40,14 @@ export type Put = string | { b64: string } | { paint: string; n: number } | null
 const LONGEST = 90_000
 const lost = () => new Nope(0, 'offline', "MAPVIS can't be reached right now. Check the internet.")
 
+/** when a lot of people come out of the same internet at once, like a class at school, Vercel wants to check every browser. only a page that opens can pass that, so this one opens again. what isn't saved yet lies in this browser.
+ *  once in five minutes at most, so a browser that doesn't pass isn't stuck in a circle */
+function again() {
+  if (typeof location === 'undefined' || Date.now() - Number(sessionStorage.getItem('checked') ?? 0) < 300_000) return
+  sessionStorage.setItem('checked', String(Date.now()))
+  location.reload()
+}
+
 async function ask<T>(method: string, way: string, body?: object, /** it still gets there when somebody closes the page right now */ keepalive = false): Promise<T> {
   let r: Response
   try {
@@ -47,6 +55,7 @@ async function ask<T>(method: string, way: string, body?: object, /** it still g
   } catch {
     throw lost()
   }
+  if (r.headers.get('x-vercel-mitigated')) { again(); throw lost() }
   const said = await r.json().catch(() => null)
   if (r.ok && said) return said as T
   // the answer broke off, or the wifi of a school answers everything with its own page until somebody signs in there
