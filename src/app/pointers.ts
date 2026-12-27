@@ -7,8 +7,19 @@ import type { Kit } from './steps.ts'
 const NEXT: Point = ['.up-next .p-btn | .up-next', "Not sure how to go on? This always says what's next, and the button takes you there."]
 const VIEW = '.p-view | .pages-view | .p-frame'
 
-export function does(page: PageName, kit: Kit): string {
+/** looks is true when nothing can change on that page, because the island is in the game or somebody else builds it. then it says what's in there */
+export function does(page: PageName, kit: Kit, looks = false): string {
   const ocean = kit === 'ocean'
+  if (looks) return {
+    idea: ocean ? 'What the island is about and what happens on it.' : 'What the map is about.',
+    build: 'The land, hills, water and paths, and the things on them.',
+    paint: `Every picture the ${ocean ? 'island' : 'map'} is made of.`,
+    finish: 'Where somebody can walk, what the ground is, and what moves.',
+    spots: 'Who stands where, and what somebody can walk up to.',
+    ocean: 'Where the island lies on the ocean, and who lives around it.',
+    game: 'The place where the minigame gets played.',
+    code: 'The code that makes the minigame run.',
+  }[page]
   return {
     idea: ocean ? 'Say what the island is about and what happens on it, before anybody draws.' : 'Say what the map is about, before anybody draws.',
     build: 'Draw the land, hills, water and paths, and put things on them.',

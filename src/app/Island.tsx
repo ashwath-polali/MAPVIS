@@ -126,7 +126,7 @@ function Bar({ keeper, page, home, again, more, list }: With & { keeper: Keeper;
             return <A key={q.id} to={`/map/${map.slug}/${q === here ? page : q.pages[0]}`} className={`${known ? how : 'new'}${q === here ? ' here' : ''}`} aria-current={q === here ? 'step' : undefined} aria-label={`${q.name}, ${SAYS[how].toLowerCase()}`} data-tip={how === 'doing' && all > 1 && done < all ? `${SAYS.doing}, ${done} of ${all}` : SAYS[how]} data-keys={`Alt ${i + 1}`}><u>{how === 'done' && known ? '' : i + 1}</u>{q.name}{q.id === 'floor' && <Working of={keeper} />}</A> })}</nav>
           <WhatsNext {...more} list={list} page={page} />
         </div>
-        <div className="p-does"><span>{does(page, kit)}</span><button type="button" aria-label="How this page works" data-tip="How this page works" onClick={() => setTour(!tour)}>?</button></div>
+        <div className="p-does"><span>{does(page, kit, !!keeper.looks || !map.may.includes('build'))}</span><button type="button" aria-label="How this page works" data-tip="How this page works" onClick={() => setTour(!tour)}>?</button></div>
       </header>
       {tour && <Tour name={page} points={pointers(page, kit)} close={() => setTour(false)} />}
       {menu && <MapMenu map={{ ...map, may: keeper.may }} home={home} at={menu} close={() => setMenu(null)} rename={async (title) => { await keeper.rename(title); void again() }} old={() => { void keeper.now().then(() => go(`/map/${map.slug}?history`)) }} done={async (gone) => { await again(); if (gone) go(list_); else await keeper.look() }} />}
